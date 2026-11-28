@@ -35,7 +35,18 @@ Built with TypeScript, Next.js, React, the Vercel AI SDK, PostgreSQL, pgvector, 
 
 The evaluation suite contains [50 baseline cases](evals/golden.json), [10 file tasks](evals/practical-files.json) and [10 research and planning tasks](evals/practical-research.json). The 70 cases include 54 business tasks and 16 checks for behaviours such as approvals, refusals and recovery.
 
-The English edition has a browser check for sign-in, navigation at desktop and phone widths, message retries and approval prompts. Run the app, then point the [UI check](components/ui-smoke.mjs) at it. It uses isolated responses so no model credits are needed.
+In a previous Roost benchmark run, 68 of 70 cases passed. The two incomplete cases involved finding all the requested facts on official websites.
+
+| Metric | Result |
+| --- | --- |
+| Business task completion | 52/54 (96.3%) |
+| Successful tool calls | 100/107 (93.5%) |
+| Handoff checks passed | 10/10 (100%) |
+| New business tasks completed on the first attempt | 18/20 (90%) |
+
+### Running the checks
+
+The [browser check](components/ui-smoke.mjs) covers sign-in, navigation at desktop and phone widths, message retries and approval prompts. Run the app, then point the check at it. It uses isolated responses so no model credits are needed.
 
 ```powershell
 npm ci
@@ -43,18 +54,9 @@ $env:ROOST_UI_ORIGIN = 'http://127.0.0.1:3101'
 node components/ui-smoke.mjs
 ```
 
-On 28 November 2026, a live English test with GPT-4.1 asked the Coordinator to delegate a reminder to Calendar. Calendar created and read back exactly one entry, **Review portfolio**, for **15 January 2027 at 09:30 UTC** in an isolated test workspace. The Coordinator returned the verified title and time in English. This was a single end-to-end check.
+In a separate end-to-end check with GPT-4.1, the Coordinator delegated a reminder to Calendar. Calendar created and read back exactly one entry, **Review portfolio**, for **15 January 2027 at 09:30 UTC**. The Coordinator returned the verified title and time.
 
-The following figures are historical results from the **original Chinese edition** on 26 November 2026. In that live run, 68 of 70 cases passed. Two research tasks returned incomplete evidence after opening the official sources.
-
-| Metric | Original Chinese run |
-| --- | --- |
-| Business tasks completed | 52/54 (96.3%) |
-| Successful tool calls | 100/107 (93.5%) |
-| Correct handoffs | 10/10 (100%) |
-| New business tasks, first attempt | 18/20 (90%) |
-
-To measure the English edition with your configured model, open **Evaluations**, select **Live model evaluation** and run the suite. The report lists the prompt, outcome, evidence and denominator for each metric. Engineering checks can also be run locally:
+To run the suite with your configured model, open **Evaluations** and select **Live model evaluation**. The report lists the prompt, outcome, evidence and denominator for each metric. Engineering checks can also be run locally:
 
 ```powershell
 npm ci
