@@ -29,10 +29,10 @@ In a live-model benchmark, Roost passed 68 of 70 cases. It completed 52 of 54 bu
 
 | Metric | Result |
 | --- | --- |
-| Business task completion rate | 52/54 (96.3%) |
-| Tool call success rate | 100/107 (93.5%) |
-| Handoff accuracy | 10/10 (100%) |
-| First-attempt completion rate on new business tasks | 18/20 (90%) |
+| Business task completion rate | 96.3% |
+| Tool call success rate | 93.5% |
+| Handoff accuracy | 100% |
+| First-attempt completion rate on new business tasks | 90% |
 
 One unfinished task asked the agents to verify the summer bank holiday dates for two UK locations. The other asked them to choose between two attractions based on walking distance. In both cases, the agents opened the official sources but missed information needed for the answer. [Baseline cases](evals/golden.json) · [File tasks](evals/practical-files.json) · [Research and collaboration tasks](evals/practical-research.json)
 
