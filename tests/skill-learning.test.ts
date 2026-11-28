@@ -9,17 +9,17 @@ import { queueSkillLearning,advanceSkillLearning,learningId,validateSkillInput,u
 import type { SkillLearning,SkillProposal,SkillReview,SkillSource } from '../lib/skill-contract';
 import { stamp,type ActionRecord,type Memory,type Store,type Task } from '../lib/types';
 let store:Store,task:Task;
-const proposal:SkillProposal={reusable:true,reason:'成功任务把数值数组求和，能够换数据复用',name:'数值求和',description:'计算输入数值数组之和',inputDescription:'values 为有限数值数组',outputDescription:'返回 {sum:number}，空数组返回 0',parameters:[{name:'values',type:'array',description:'待求和数值',required:true}],script:'export function run(input){return {sum:input.values.reduce((a,b)=>a+b,0)}}',tests:[{name:'原样本',inputJson:'{"values":[1,2]}',expectedJson:'{"sum":3}'},{name:'空数组',inputJson:'{"values":[]}',expectedJson:'{"sum":0}'}]};
-const review:SkillReview={accepted:true,reason:'与原任务一致且可复用',tests:[{name:'新数值',inputJson:'{"values":[8,13]}',expectedJson:'{"sum":21}'},{name:'负数',inputJson:'{"values":[-8,3]}',expectedJson:'{"sum":-5}'}]};
+const proposal:SkillProposal={reusable:true,reason:'Sum an array of numbers and reuse the operation with new inputs',name:'Sum numbers',description:'Calculate the sum of an array of numbers',inputDescription:'values is an array of finite numbers',outputDescription:'Return {sum:number}, or 0 as the sum of an empty array',parameters:[{name:'values',type:'array',description:'Values to sum',required:true}],script:'export function run(input){return {sum:input.values.reduce((a,b)=>a+b,0)}}',tests:[{name:'Original sample',inputJson:'{"values":[1,2]}',expectedJson:'{"sum":3}'},{name:'Empty array',inputJson:'{"values":[]}',expectedJson:'{"sum":0}'}]};
+const review:SkillReview={accepted:true,reason:'Matches the source task and can be reused',tests:[{name:'New values',inputJson:'{"values":[8,13]}',expectedJson:'{"sum":21}'},{name:'Negative numbers',inputJson:'{"values":[-8,3]}',expectedJson:'{"sum":-5}'}]};
 function deps(overrides:Record<string,unknown>={}){return {propose:vi.fn(async(_source:SkillSource)=>structuredClone(proposal)),review:vi.fn(async(_source:SkillSource,_contract:Omit<SkillProposal,'script'|'tests'>)=>structuredClone(review)),execute:vi.fn(async(_script:string,input:Record<string,unknown>)=>({ok:true,output:{sum:(input.values as number[]).reduce((a,b)=>a+b,0)}})),...overrides};}
 async function finish(d=deps()){
   for(let n=0;n<15;n++){const job=await advanceSkillLearning(store,task.ownerId,learningId(task.id),d);if(job&&['published','skipped','rejected','failed'].includes(job.state))return job;}
-  throw new Error('学习没有结束');
+  throw new Error('Skill learning has not finished');
 }
 beforeEach(async()=>{
   store=await createStore({dataDir:'memory://'});await seedWorkspace(store,'learn-test');
-  task=(await createTask(store,'learn-test',{roomId:'learn-test-welcome',content:'@文件 将 [1,2] 相加并保存结果',requestId:'skill-source',dispatch:false})).task;
-  task={...task,status:'completed',result:'计算得到 3 并保存',completedAt:new Date().toISOString()};await store.put('task',task);
+  task=(await createTask(store,'learn-test',{roomId:'learn-test-welcome',content:'@Files Add [1,2] and save the result',requestId:'skill-source',dispatch:false})).task;
+  task={...task,status:'completed',result:'Calculated 3 and saved it',completedAt:new Date().toISOString()};await store.put('task',task);
   const action:ActionRecord={...stamp(task.ownerId,'source-write'),taskId:task.id,action:{id:'source-write',agentId:'learn-test-files',name:'file.write',args:{path:'sum.json',content:'{"sum":3}'}},state:'completed',result:{ok:true,output:{path:'sum.json',written:true}}};await store.put('action',action);
 });
 afterEach(async()=>store.close());
@@ -53,13 +53,13 @@ it('rejects a hardcoded answer that passes its examples but fails an unseen inpu
   expect((await store.list<Memory>('memory',task.ownerId)).filter(m=>m.skill)).toEqual([]);
 });
 it('independent review rejection never executes or publishes generated code',async()=>{
-  const d=deps({review:vi.fn(async()=>({...review,accepted:false,reason:'原任务不能证明该算法'}))});await queueSkillLearning(store,task);expect((await finish(d)).state).toBe('rejected');expect(d.execute).not.toHaveBeenCalled();
+  const d=deps({review:vi.fn(async()=>({...review,accepted:false,reason:'The source task does not support this algorithm'}))});await queueSkillLearning(store,task);expect((await finish(d)).state).toBe('rejected');expect(d.execute).not.toHaveBeenCalled();
 });
 it('refuses repeated training inputs masquerading as held-out validation',async()=>{
   const d=deps({review:vi.fn(async()=>({...review,tests:proposal.tests}))});await queueSkillLearning(store,task);expect((await finish(d)).state).toBe('rejected');expect(d.execute).not.toHaveBeenCalled();
 });
 it('records timeout as rejection and preserves the original successful task',async()=>{
-  await queueSkillLearning(store,task);const job=await finish(deps({execute:vi.fn(async()=>({ok:false,output:null,error:'执行超时'}))}));expect(job.state).toBe('rejected');expect((await store.get<Task>('task',task.id,task.ownerId))?.status).toBe('completed');
+  await queueSkillLearning(store,task);const job=await finish(deps({execute:vi.fn(async()=>({ok:false,output:null,error:'Execution timed out'}))}));expect(job.state).toBe('rejected');expect((await store.get<Task>('task',task.id,task.ownerId))?.status).toBe('completed');
 });
 it('chat-only work is visibly skipped without a model call',async()=>{
   await store.remove('action','source-write',task.ownerId);const d=deps();await queueSkillLearning(store,task);const job=await finish(d);expect(job.state).toBe('skipped');expect(job.reason).toBeTruthy();expect(d.propose).not.toHaveBeenCalled();
@@ -82,13 +82,13 @@ it('a published skill still requires input-bound approval and altered code fails
 });
 it('engine completion creates a learning job without delaying for a model learning call',async()=>{
   await store.put('task',{...task,status:'running'});
-  await advanceTask(store,task.ownerId,task.id,{decide:async()=>({kind:'reply',message:'已完成',toolName:null,argsJson:null,targetAgentId:null,deliverable:null,wakeAt:null})});
+  await advanceTask(store,task.ownerId,task.id,{decide:async()=>({kind:'reply',message:'Completed',toolName:null,argsJson:null,targetAgentId:null,deliverable:null,wakeAt:null})});
   expect((await store.get<SkillLearning>('skill_learning',learningId(task.id),task.ownerId))?.state).toBe('queued');
 });
 it('restart after persisting a rejected review still rejects without running code',async()=>{
   await queueSkillLearning(store,task);await advanceSkillLearning(store,task.ownerId,learningId(task.id),deps());
   const job=(await store.get<SkillLearning>('skill_learning',learningId(task.id),task.ownerId))!;
-  await store.put('skill_learning',{...job,review:{...review,accepted:false,reason:'独立复核拒绝'}});
+  await store.put('skill_learning',{...job,review:{...review,accepted:false,reason:'Independent review declined'}});
   const d=deps();expect((await finish(d)).state).toBe('rejected');expect(d.execute).not.toHaveBeenCalled();
 });
 it('changed persisted test expectations cannot reuse old passing receipts',async()=>{

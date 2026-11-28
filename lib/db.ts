@@ -43,7 +43,7 @@ export async function connectDatabase(options: DatabaseOptions = {}): Promise<Da
     };
   }
   if (process.env.NODE_ENV === 'production' && process.env.ROOST_ALLOW_EMBEDDED_DB !== '1' && !options.dataDir) {
-    throw new Error('生产运行需要 DATABASE_URL；PGlite 仅用于单进程开发和隔离测试。');
+    throw new Error('Production requires DATABASE_URL. PGlite supports single-process development and isolated tests.');
   }
   const directory = options.dataDir ?? process.env.ROOST_DATA_DIR ?? resolve(process.cwd(), '.data', 'postgres');
   if (directory !== 'memory://') await mkdir(directory, {recursive:true});

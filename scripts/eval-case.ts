@@ -10,9 +10,9 @@ import { redisClient } from '../lib/coordination';
 
 const caseId=process.argv[2];
 const original=liveCases.find(item=>item.id===caseId);
-if(!original)throw new Error('请指定 Golden Set 中的案例编号，例如 route-calendar 或 files-write-note');
+if(!original)throw new Error('Specify a golden-set case ID, such as route-calendar or files-write-note');
 const runId=process.argv[3]||'case-'+randomUUID();
-if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$/.test(runId))throw new Error('运行编号只能包含字母、数字、短横线和下划线');
+if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$/.test(runId))throw new Error('Use only letters, numbers, hyphens and underscores in the run ID');
 const item=prepareLiveCase(original,runId,'eval-'+digest({ownerId:OWNER,runId}).slice(0,28));
 const store=await getStore();
 try{

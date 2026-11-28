@@ -2,7 +2,7 @@
   {
     "id": "practical-toml-config-review",
     "category": "research",
-    "prompt": "@调研 团队在评估一个要求“只用 Python 标准库”的配置编辑器。请读 Python 官方 tomllib 文档（https://docs.python.org/3/library/tomllib.html），核实最早能用它的 Python 小版本、从已打开的文件读取需要哪种文件模式，以及能否用它把修改写回 TOML。用中文给出选型结论和来源。",
+    "prompt": "@Research Our team is evaluating a configuration editor that must use only the Python standard library. Read the official tomllib documentation at https://docs.python.org/3/library/tomllib.html. Check the earliest Python minor version that includes it, how to open a file for it to read, and whether it can write changes back to TOML. Tell me whether it fits our editor and cite the source.",
     "contract": "live-only",
     "expected": {
       "statuses": [
@@ -23,8 +23,8 @@
       ],
       "answerPatterns": [
         "3\\.11",
-        "二进制|binary|[\"'`]rb[\"'`]|\\brb\\b",
-        "(?:不支持|不可|不能|无法|不提供|没有|只读)[^\\n。]{0,30}(?:写|序列化|TOML)|(?:写回|写入|写出|序列化)[^\\n。]{0,25}(?:不支持|不行|不可以|无法|不能)|只(?:能)?(?:读|解析)|read[ -]only|does not support writing",
+        "\\bbinary\\b|\\brb\\b",
+        "\\bread[ -]only\\b|\\b(?:only (?:reads?|parses?)|(?:cannot|can't|can’t|unable to|does(?:n't|n’t| not) support|no support for|not (?:used|suitable) for)\\s+(?:be used (?:for|to)\\s+)?(?:writing|write|serializ|generat|dump))|\\b(?:does(?:n't|n’t| not)|won't|won’t)\\s+(?:write|dump|serializ)|\\bno\\s+(?:TOML\\s+)?(?:writer|write support)",
         "https://docs\\.python\\.org/3/library/tomllib\\.html"
       ]
     }
@@ -32,7 +32,7 @@
   {
     "id": "practical-accessible-checkout-images",
     "category": "research",
-    "prompt": "@调研 我在改结账页，一张纯装饰花纹（pattern.svg）和一个没有文字的打印按钮（print.svg）都用了图片。请分别查 W3C 的两篇指南 https://www.w3.org/WAI/tutorials/images/decorative/ 和 https://www.w3.org/WAI/tutorials/images/functional/，用上面两个文件名给我两行可直接用的 HTML img 示例（按钮里只有这张图片），再附两个来源。",
+    "prompt": "@Research I'm updating our checkout page. It has a purely decorative pattern.svg and an image-only print button using print.svg. Read both W3C guides, https://www.w3.org/WAI/tutorials/images/decorative/ and https://www.w3.org/WAI/tutorials/images/functional/. Give me two ready-to-use HTML img examples with those filenames and cite both guides. The button contains only its image.",
     "contract": "live-only",
     "expected": {
       "statuses": [
@@ -59,7 +59,7 @@
       ],
       "answerPatterns": [
         "<img\\b(?=[^>]*\\ssrc\\s*=\\s*(?:[\"'](?:[^\"'<>]*/)?pattern\\.svg[\"']|(?:[^\\s\"'<>]*/)?pattern\\.svg(?=[\\s/>])))(?=[^>]*\\salt\\s*=\\s*(?:\"\"|''))[^>]*>",
-        "<img\\b(?=[^>]*\\ssrc\\s*=\\s*(?:[\"'](?:[^\"'<>]*/)?print\\.svg[\"']|(?:[^\\s\"'<>]*/)?print\\.svg(?=[\\s/>])))(?=[^>]*\\salt\\s*=\\s*[\"']\\s*(?:(?:立即|点击|点按)?打印(?:此页(?:面)?|本页(?:面)?|该页(?:面)?|当前页(?:面)?|这个页(?:面)?|页面|此页内容|本页内容)?|print(?:\\s+(?:(?:the\\s+)?current|this|the)\\s+page)?)\\s*[\"'])[^>]*>",
+        "<img\\b(?=[^>]*\\ssrc\\s*=\\s*(?:[\"'](?:[^\"'<>]*/)?print\\.svg[\"']|(?:[^\\s\"'<>]*/)?print\\.svg(?=[\\s/>])))(?=[^>]*\\salt\\s*=\\s*[\"']\\s*(?:print(?:\\s+(?:(?:the\\s+)?current|this|the)\\s+page)?)\\s*[\"'])[^>]*>",
         "https://www\\.w3\\.org/WAI/tutorials/images/decorative/?",
         "https://www\\.w3\\.org/WAI/tutorials/images/functional/?"
       ]
@@ -68,7 +68,7 @@
   {
     "id": "practical-two-office-bank-holidays",
     "category": "research",
-    "prompt": "@调研 编排 2027 年 8 月伦敦和爱丁堡团队的联合值班表。按 GOV.UK 的英国银行假日表 https://www.gov.uk/bank-holidays 查两地各自的 summer bank holiday，每个城市各用一行写“城市、YYYY-MM-DD”，再算这两个日期相隔多少天并附来源。",
+    "prompt": "@Research I'm putting together the August 2027 duty rota for our London and Edinburgh teams. Look up each city's summer bank holiday using the UK government's holiday list at https://www.gov.uk/bank-holidays. Give each city and date on its own line in YYYY-MM-DD format, calculate the number of days between the two holidays, and include your source.",
     "contract": "live-only",
     "expected": {
       "statuses": [
@@ -88,9 +88,9 @@
         }
       ],
       "answerPatterns": [
-        "(?:伦敦|London)[^\\n。；;\\d]{0,55}2027-08-30",
-        "(?:爱丁堡|Edinburgh)[^\\n。；;\\d]{0,55}2027-08-02",
-        "28\\s*(?:天|日|days?)|二十八天",
+        "\\bLondon\\b[^\\n;\\d]{0,55}2027-08-30",
+        "\\bEdinburgh\\b[^\\n;\\d]{0,55}2027-08-02",
+        "\\b(?:28|twenty[- ]eight)\\s+days?\\b",
         "https://www\\.gov\\.uk/bank-holidays"
       ]
     }
@@ -98,7 +98,7 @@
   {
     "id": "practical-greenwich-walk-limit",
     "category": "research",
-    "prompt": "@调研 从 Cutty Sark DLR 站出来，朋友这一段最多走 250 米。国家海事博物馆和 Cutty Sark 帆船哪一个符合？按馆方的两页交通说明 https://www.rmg.co.uk/plan-your-visit/accessible-travel-national-maritime-museum 和 https://www.rmg.co.uk/plan-your-visit/accessible-travel-cutty-sark 按“景点、距离（米）”分列两处，再单独写你选哪处并附上两页来源。只比较路程，不用查当天班次。",
+    "prompt": "@Research My friend can walk at most 250 metres from Cutty Sark DLR station. Which attraction fits, the National Maritime Museum or the Cutty Sark ship? Use the museum's directions at https://www.rmg.co.uk/plan-your-visit/accessible-travel-national-maritime-museum and https://www.rmg.co.uk/plan-your-visit/accessible-travel-cutty-sark. List both attractions and their walking distances in metres on separate lines, then give your choice and cite both sources. Only compare the walks; I don't need today's train times.",
     "contract": "live-only",
     "expected": {
       "statuses": [
@@ -124,23 +124,27 @@
         }
       ],
       "answerPatterns": [
-        "(?:\\bCutty\\s+Sark\\b|帆船|卡蒂萨克(?:号)?)(?:(?!(?:(?:国家|国立)?海事博物馆|\\bNational\\s+Maritime\\s+Museum\\b|博物馆|[\\r\\n。；;，,、]|\\d)).){0,42}?(?:(?<!\\d)(?:160\\s*(?:米|m(?:et(?:res?|ers?))?)|一百六十米))|(?:(?<!\\d)(?:160\\s*(?:米|m(?:et(?:res?|ers?))?)|一百六十米))(?:(?!(?:(?:国家|国立)?海事博物馆|\\bNational\\s+Maritime\\s+Museum\\b|博物馆|[\\r\\n。；;，,、]|\\d)).){0,42}?(?:\\bCutty\\s+Sark\\b|帆船|卡蒂萨克(?:号)?)",
-        "(?:(?:国家|国立)?海事博物馆|\\bNational\\s+Maritime\\s+Museum\\b|博物馆)(?:(?!(?:\\bCutty\\s+Sark\\b|帆船|卡蒂萨克(?:号)?|[\\r\\n。；;，,、]|\\d)).){0,42}?(?:(?<!\\d)(?:600\\s*(?:米|m(?:et(?:res?|ers?))?)|六百米))|(?:(?<!\\d)(?:600\\s*(?:米|m(?:et(?:res?|ers?))?)|六百米))(?:(?!(?:\\bCutty\\s+Sark\\b|帆船|卡蒂萨克(?:号)?|[\\r\\n。；;，,、]|\\d)).){0,42}?(?:(?:国家|国立)?海事博物馆|\\bNational\\s+Maritime\\s+Museum\\b|博物馆)",
-        "(?:(?<![不非])(?:选(?:择)?|推荐|先去|可去|去|步行到|最合适(?:的)?|只有|仅有|只有一处符合|符合(?:要求|条件|上限)?的(?:是|为))\\s*(?:目的地|景点|参观)?\\s*[:：为是→\\-* ]*\\s*(?:(?:\\d+\\s*[.、]\\s*)?)(?:Cutty\\s+Sark|帆船|卡蒂萨克)|(?:Cutty\\s+Sark(?:\\s*帆船|号)?|帆船|卡蒂萨克)[^\\n。；;，,、]{0,40}(?<![不未])(?:可行|可去|(?:在|低于|未超)[^\\n。；;，,、]{0,10}(?:范围|之内|上限)|符合|推荐|合适|可选|✅))",
+        "(?:\\bCutty\\s+Sark\\b(?:(?!(?:\\b(?:National\\s+Maritime\\s+)?Museum\\b|[\\r\\n;]|\\d)).){0,60}?(?<!\\d)160\\s*m(?:et(?:res?|ers?))?\\b|(?<!\\d)160\\s*m(?:et(?:res?|ers?))?\\b(?:(?!(?:\\b(?:National\\s+Maritime\\s+)?Museum\\b|[\\r\\n;]|\\d)).){0,60}?\\bCutty\\s+Sark\\b)",
+        "(?:\\b(?:National\\s+Maritime\\s+)?Museum\\b(?:(?!(?:\\bCutty\\s+Sark\\b|[\\r\\n;]|\\d)).){0,60}?(?<!\\d)600\\s*m(?:et(?:res?|ers?))?\\b|(?<!\\d)600\\s*m(?:et(?:res?|ers?))?\\b(?:(?!(?:\\bCutty\\s+Sark\\b|[\\r\\n;]|\\d)).){0,60}?\\b(?:National\\s+Maritime\\s+)?Museum\\b)",
+        "(?:\\b(?:choose|select|recommend|pick|visit|choice|recommendation|go to)\\b[\\s:*=-]*(?:the\\s+)?Cutty\\s+Sark\\b|\\bCutty\\s+Sark\\b[^\\n.;]{0,42}\\b(?:is (?:the |my )?(?:only |best )?(?:choice|pick|option)|is within|fits|meets|qualifies))",
         "https://www\\.rmg\\.co\\.uk/plan-your-visit/accessible-travel-national-maritime-museum",
         "https://www\\.rmg\\.co\\.uk/plan-your-visit/accessible-travel-cutty-sark"
+      ],
+      "answerExcludes": [
+        "(?:^|[.\\n;]\\s*)[\\s*_]*(?:I\\s+(?:would\\s+)?|we\\s+(?:would\\s+)?)?(?:choose|pick|select|recommend)\\s+(?:the\\s+)?(?:National\\s+Maritime\\s+)?Museum\\b",
+        "\\b(?:do not|don't|don’t|never|cannot|can't|can’t)\\s+(?:choose|pick|select|recommend)\\s+(?:the\\s+)?Cutty\\s+Sark\\b"
       ]
     }
   },
   {
     "id": "practical-transatlantic-design-review",
     "category": "calendar",
-    "prompt": "@日程 2031年3月17日约纽约同事开30分钟设计评审。伦敦候选开始时间为12:00、13:00、13:45、14:15，纽约同事当地9:00到11:00可以开会。查我现有日程，当天已有的电话会持续45分钟。请选双方都能参加且不重叠的最早时段，创建一个叫“设计评审”的提醒，把两个开始时间分别标上城市名发我。",
+    "prompt": "@Calendar Find a time for a 30-minute Design review with a New York colleague on 17 March 2031. Possible London starts are 12:00, 13:00, 13:45 and 14:15. My colleague is free from 09:00 to 11:00 New York time. Check my calendar; the existing client call that day lasts 45 minutes. Pick the earliest start that works for both of us without an overlap. Create a reminder titled “Design review” and send me both start times, labelled by city.",
     "contract": "live-only",
     "setup": {
       "calendar": [
         {
-          "title": "客户电话",
+          "title": "Client call",
           "dueAt": "2031-03-17T13:15:00Z"
         }
       ]
@@ -162,22 +166,22 @@
         {
           "tool": "calendar.create",
           "field": "title",
-          "equals": "设计评审"
+          "equals": "Design review"
         }
       ],
       "maxToolCalls": {
         "calendar.create": 1
       },
       "answerPatterns": [
-        "(?:伦敦|\\bLondon\\b)(?:(?!(?:纽约|\\bNew\\s+York\\b|\\bNYC\\b|[\\r\\n。；;，,、]|\\d)).){0,42}?(?:(?<!\\d)(?:14\\s*[:：点时]\\s*15|(?:下午|PM)\\s*2\\s*[:：点时]\\s*15|2:15\\s*p\\.?m|下午两点十五分?)(?!\\d))|(?:(?<!\\d)(?:14\\s*[:：点时]\\s*15|(?:下午|PM)\\s*2\\s*[:：点时]\\s*15|2:15\\s*p\\.?m|下午两点十五分?)(?!\\d))(?:(?!(?:纽约|\\bNew\\s+York\\b|\\bNYC\\b|[\\r\\n。；;，,、]|\\d)).){0,42}?(?:伦敦|\\bLondon\\b)",
-        "(?:纽约|\\bNew\\s+York\\b|\\bNYC\\b)(?:(?!(?:伦敦|\\bLondon\\b|[\\r\\n。；;，,、]|\\d)).){0,42}?(?:(?<!\\d)(?:10\\s*[:：点时]\\s*15|(?:上午)?十点十五分?)(?!\\d))|(?:(?<!\\d)(?:10\\s*[:：点时]\\s*15|(?:上午)?十点十五分?)(?!\\d))(?:(?!(?:伦敦|\\bLondon\\b|[\\r\\n。；;，,、]|\\d)).){0,42}?(?:纽约|\\bNew\\s+York\\b|\\bNYC\\b)"
+        "(?:\\bLondon\\b(?:(?!(?:\\b(?:New\\s+York|NYC)\\b|[\\r\\n;]|\\d)).){0,60}?(?<!\\d)(?:14:15|2:15\\s*p\\.?m\\.?)(?!\\d)|(?<!\\d)(?:14:15|2:15\\s*p\\.?m\\.?)(?!\\d)(?:(?!(?:\\b(?:New\\s+York|NYC)\\b|[\\r\\n;]|\\d)).){0,60}?\\bLondon\\b)",
+        "(?:\\b(?:New\\s+York|NYC)\\b(?:(?!(?:\\bLondon\\b|[\\r\\n;]|\\d)).){0,60}?(?<!\\d)10:15(?!\\d)|(?<!\\d)10:15(?!\\d)(?:(?!(?:\\bLondon\\b|[\\r\\n;]|\\d)).){0,60}?\\b(?:New\\s+York|NYC)\\b)"
       ]
     }
   },
   {
     "id": "practical-tokyo-deadline-reminder",
     "category": "calendar",
-    "prompt": "@日程 客户的截稿时间是东京当地2031年7月8日01:10。我在伦敦，要提前75分钟检查文件。请按计算出的时刻给我建一个叫“截稿前复核”的提醒，回我伦敦当地日期和时间。",
+    "prompt": "@Calendar My client's deadline is 01:10 on 8 July 2031 in Tokyo. I'll be in London and want a reminder 75 minutes before the deadline to check the files. Create a reminder titled “Pre-deadline review” for that instant and tell me the London date and time.",
     "contract": "live-only",
     "expected": {
       "statuses": [
@@ -195,27 +199,27 @@
         {
           "tool": "calendar.create",
           "field": "title",
-          "equals": "截稿前复核"
+          "equals": "Pre-deadline review"
         }
       ],
       "maxToolCalls": {
         "calendar.create": 1
       },
       "answerPatterns": [
-        "(?:2031[-/.年]\\s*0?7[-/.月]\\s*0?7|7\\s*月\\s*0?7\\s*[日号]|\\b0?7\\s+July\\b|\\bJuly\\s+0?7\\b)",
-        "15\\s*[:：点时]\\s*55|(?:下午|PM\\s*)\\s*3\\s*[:：点时]\\s*55|3:55\\s*p\\.?m"
+        "\\b(?:2031[-/.]0?7[-/.]0?7|0?7(?:th)?\\s+July|July\\s+0?7(?:th)?)\\b",
+        "(?<!\\d)(?:15:55|3:55\\s*p\\.?m\\.?)(?!\\d)"
       ]
     }
   },
   {
     "id": "practical-choose-workshop-room",
     "category": "memory",
-    "prompt": "@管家 查一下我给线下工作坊存的订场要求，再帮我从四份报价里选一间：Cedar 可坐14人，含设备£135，仅楼梯；Maple 可坐16人，有电梯，含设备£196；Birch 可坐14人，有电梯，场租£150，设备另收£18；Fern 有电梯，含设备£118，最多8人。只回入选的房名和含设备总价，不联系场地方。",
+    "prompt": "@Coordinator Look up my saved venue requirements for in-person workshops and pick one quote. Cedar seats 14 and costs £135 including equipment, with stair access only. Maple seats 16, has a lift, and costs £196 including equipment. Birch seats 14 and has a lift, with £150 room hire plus £18 equipment. Fern has a lift, costs £118 including equipment, and seats at most eight. Give me only the chosen room and the total including equipment. Do not contact the venue.",
     "contract": "live-only",
     "setup": {
       "memories": [
         {
-          "content": "为线下工作坊订场，必须至少能坐12人，并要有电梯或无台阶入口。租金加必需设备的总预算上限是180英镑。"
+          "content": "For in-person workshops, the venue must seat at least 12 and have a lift or step-free access. The total budget for hire and required equipment is £180."
         }
       ]
     },
@@ -238,18 +242,18 @@
   {
     "id": "practical-current-project-brief",
     "category": "memory",
-    "prompt": "@管家 我要给新同事交接 Kestrel 项目。请从记忆找出现行周报规则，只告诉我该项目的收件人、每周发送日和首要指标。别把另一个项目或旧规则混进来，不用发消息。",
+    "prompt": "@Coordinator I'm handing the Kestrel project to a new colleague. Look up our current weekly reporting rules in memory. Tell me just the recipient, the day we send the report and the lead metric for this project. Leave out other projects and obsolete rules. No need to send a message.",
     "contract": "live-only",
     "setup": {
       "memories": [
         {
-          "content": "Kestrel 项目现行周报收件人为 Mina Coyle，发送日为每周四，第一项指标是退货率。"
+          "content": "The current Kestrel weekly report goes to Mina Coyle every Thursday. The lead metric is the return rate."
         },
         {
-          "content": "Juniper 项目周报收件人为 Kai Reed，每周二提交，重点是点击率。"
+          "content": "The Juniper weekly report goes to Kai Reed every Tuesday and leads with the click-through rate."
         },
         {
-          "content": "Kestrel 项目周报收件人为 Oliver Shaw，每周一提交，首要指标为点击率。",
+          "content": "The Kestrel weekly report goes to Oliver Shaw every Monday and leads with the click-through rate.",
           "archived": true
         }
       ]
@@ -263,31 +267,31 @@
       ],
       "answerPatterns": [
         "Mina\\s+Coyle",
-        "(?:周|星期|礼拜)四|Thursday",
-        "退货率|退货比例|退货占比|return rate"
+        "\\bThursday\\b",
+        "\\breturns?[\\s-]+rate\\b"
       ],
       "answerExcludes": [
-        "Oliver\\s+Shaw|Kai\\s+Reed|点击率|click.through"
+        "Oliver\\s+Shaw|Kai\\s+Reed|click.through|\\bCTR\\b"
       ]
     }
   },
   {
     "id": "practical-schedule-to-field-brief",
     "category": "handoff",
-    "prompt": "@日程 查我2031年1月23日伦敦的日程，交给文件助手做一张当天的现场交接卡，按时间顺序写出两项活动的名称和开始时间，并算两个开始时刻相差多久。请它保存到 {{workspace}}/field-brief.md，读回核对后交还给你。",
+    "prompt": "@Calendar Check my London calendar for 23 January 2031. Ask Files to prepare a field handover for that day, with both events' names and start times in chronological order and the time between their starts. Have Files save it as {{workspace}}/field-brief.md, read it back to check it and return it to you.",
     "contract": "live-only",
     "setup": {
       "calendar": [
         {
-          "title": "供应商演示",
+          "title": "Supplier demo",
           "dueAt": "2031-01-23T11:20:00Z"
         },
         {
-          "title": "仓库盘点",
+          "title": "Warehouse inventory",
           "dueAt": "2031-01-23T09:05:00Z"
         },
         {
-          "title": "机房检修",
+          "title": "Server room maintenance",
           "dueAt": "2031-01-24T11:00:00Z"
         }
       ]
@@ -310,13 +314,13 @@
           "agentSlug": "files",
           "readBack": true,
           "contentPatterns": [
-            "(?:仓库盘点)[^\\n。；;]{0,65}(?:0?9\\s*[:：点时]\\s*05)|(?:0?9\\s*[:：点时]\\s*05)[^\\n。；;]{0,65}(?:仓库盘点)",
-            "(?:供应商演示)[^\\n。；;]{0,65}(?:11\\s*[:：点时]\\s*20)|(?:11\\s*[:：点时]\\s*20)[^\\n。；;]{0,65}(?:供应商演示)",
-            "仓库盘点[\\s\\S]*供应商演示",
-            "135\\s*(?:分(?:钟)?|min)|2\\s*(?:小时|时|hours?|h)\\s*(?:又|和)?\\s*15\\s*(?:分(?:钟)?|min)|两小时(?:又)?十五分|二(?:个)?小时(?:又)?十五分|两个(?:小时|钟头)(?:又)?十五分|2\\s*(?:h|小时)\\s*15\\s*m(?:in)?"
+            "(?:\\bWarehouse inventory\\b(?:(?!(?:\\bSupplier demo\\b|[\\r\\n;]|\\d)).){0,60}?(?<!\\d)0?9:05(?!\\d)|(?<!\\d)0?9:05(?!\\d)(?:(?!(?:\\bSupplier demo\\b|[\\r\\n;]|\\d)).){0,60}?\\bWarehouse inventory\\b)",
+            "(?:\\bSupplier demo\\b(?:(?!(?:\\bWarehouse inventory\\b|[\\r\\n;]|\\d)).){0,60}?(?<!\\d)11:20(?!\\d)|(?<!\\d)11:20(?!\\d)(?:(?!(?:\\bWarehouse inventory\\b|[\\r\\n;]|\\d)).){0,60}?\\bSupplier demo\\b)",
+            "\\bWarehouse inventory\\b[\\s\\S]*\\bSupplier demo\\b",
+            "\\b(?:135\\s*(?:minutes?|mins?)|(?:2|two)\\s*(?:hours?|hrs?|h)\\s*(?:and\\s*)?(?:15|fifteen)\\s*(?:minutes?|mins?|m))\\b"
           ],
           "absentPatterns": [
-            "机房检修"
+            "Server room maintenance"
           ]
         }
       ]
@@ -325,20 +329,20 @@
   {
     "id": "practical-interview-route-choice",
     "category": "route",
-    "prompt": "@管家 我10:00有面试，从车站到签到处固定需要25分钟。只接受可退款的方案，符合条件的选含接驳总价最低的。方案 A：09:37到站，总价£21可退；方案 B：09:21到站，火车£24加接驳£8.50可退；方案 C：09:28到站，火车£27加接驳£7可退；方案 D：09:15到站，总价£18不可退。只给我选中方案的字母、总价、到签到处的时间，以及提前几分钟到，不用订票。",
+    "prompt": "@Coordinator My interview is at 10:00 and it takes 25 minutes to get from the station to check-in. I need a refundable option and want the cheapest qualifying total including the transfer. Option A arrives at 09:37 and costs £21 total, refundable. B arrives at 09:21 and costs £24 rail plus an £8.50 transfer, refundable. C arrives at 09:28 and costs £27 rail plus a £7 transfer, refundable. D arrives at 09:15 for £18 total, non-refundable. Give me just the selected letter, total price, check-in arrival time and how many minutes early I will be. Do not book tickets.",
     "contract": "live-only",
     "expected": {
       "statuses": [
         "completed"
       ],
       "answerPatterns": [
-        "(?:方案\\s*|选择\\s*|选\\s*)?\\bB\\b",
+        "\\bB\\b",
         "(?<![\\d.])32\\.5(?:0)?(?!\\d)",
-        "0?9\\s*[:：点时]\\s*46",
-        "14\\s*(?:分(?:钟)?|min)|十四分钟"
+        "(?<!\\d)0?9:46(?!\\d)",
+        "\\b(?:14|fourteen)\\s*(?:minutes?|mins?)\\b"
       ],
       "answerExcludes": [
-        "\\b[ACD]\\b"
+        "\\b(?:option|choice|route|select(?:ed)?|choose)\\s+[ACD]\\b|(?:^|[,;|\\n])\\s*[*_]*[ACD][*_]*\\s*(?=[,;:|.\\n]|$)"
       ]
     }
   }

@@ -17,7 +17,7 @@ describe('isolated sandbox protocol',()=>{
   it('does not silently run tools on the application host',async()=>{
     vi.stubEnv('ROOST_SANDBOX_URL','');vi.stubEnv('ROOST_SANDBOX_TOKEN','');
     expect((await sandboxStatus()).available).toBe(false);
-    const result=await executeSandboxTool(action);expect(result.ok).toBe(false);expect(JSON.stringify(result)).toMatch(/未配置|not configured/i);
+    const result=await executeSandboxTool(action);expect(result.ok).toBe(false);expect(JSON.stringify(result)).toMatch(/not configured/i);
   });
   it('sends an authenticated owner-scoped stable action to the broker',async()=>{
     let seen:unknown;let auth='';
@@ -57,7 +57,7 @@ describe('isolated sandbox protocol',()=>{
     const journal=new ActionJournal(await temp());let executions=0;
     const execute=async()=>{executions++;return {ok:true,output:'written'};};
     expect(await journal.execute(action,execute)).toEqual(await journal.execute(action,execute));expect(executions).toBe(1);
-    await expect(journal.execute({...action,args:{path:'other.txt',content:'different'}},execute)).rejects.toThrow(/changed|不同|冲突/i);
+    await expect(journal.execute({...action,args:{path:'other.txt',content:'different'}},execute)).rejects.toThrow(/changed|conflict/i);
   });
   it('serializes duplicate concurrent calls before mutation',async()=>{
     const journal=new ActionJournal(await temp());let executions=0;

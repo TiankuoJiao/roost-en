@@ -74,7 +74,7 @@ export async function main(): Promise<void> {
   if (flags.some((flag) => flag !== "--include-dedupe")) throw new Error("Only --include-dedupe is supported");
   const password = process.env.ROOST_ACCESS_PASSWORD;
   if (!password) throw new Error("ROOST_ACCESS_PASSWORD must be supplied through the environment");
-  const base = new URL(process.env.ROOST_BASE_URL || "http://127.0.0.1:3100");
+  const base = new URL(process.env.ROOST_BASE_URL || "http://127.0.0.1:3101");
   if (!/^https?:$/.test(base.protocol) || base.username || base.password || base.search || base.hash)
     throw new Error("ROOST_BASE_URL must be an HTTP(S) application URL without credentials, query, or fragment");
   const baseUrl = base.href.replace(/\/$/, "");
@@ -279,14 +279,14 @@ export async function main(): Promise<void> {
   async function runScenario(scenario: Scenario, index: number) {
     const suffix = runId.slice(-8) + index;
     const current: CaseEvidence = {
-      category: scenario.key, agentName: `学习验证${suffix}`, roomName: `技能学习验证 ${suffix} ${scenario.key}`,
+      category: scenario.key, agentName: `SkillCheck${suffix}`, roomName: `Skill learning check ${suffix} ${scenario.key}`,
       tasks: [], cleanup: { cancelledTaskIds: [], revokedGrantIds: [], errors: [] },
     };
     report.cases.push(current);
     await persist();
     current.agent = await api<Agent>("agents", "POST", {
-      name: current.agentName, role: "独立数据转换验证助手",
-      instructions: "处理当前会话明确提供的数据转换和 JSON 文件交付。严格遵守约定输入输出。实际写入后读取核对；复用技能时使用真实 skill.run 工具和新输入，不能只口头声称复用。不要运行 shell，不联网，不操作无关文件，不保存手工技能。",
+      name: current.agentName, role: "Independent data transformation verifier",
+      instructions: "Process the data transformations and JSON files requested in this room. Follow the specified input and output contract. Read back every file after writing it. To reuse a skill, call skill.run with the new input. Do not use a shell or the network, access unrelated files, or manually save a skill.",
       tools: ["file.list", "file.read", "file.write", "memory.search", "skill.run"],
     });
     current.room = await api<Room>("rooms", "POST", { name: current.roomName, agentIds: [current.agent.id] });
@@ -296,10 +296,10 @@ export async function main(): Promise<void> {
       const stageName = stage === 0 ? "source" : stage === 1 ? "reuse" : "repeat-reuse";
       const prefix = `verification/${runId}/${scenario.key}/${stageName}`;
       const inputPath = `${prefix}/input.json`, outputPath = `${prefix}/output.json`;
-      const prompt = `@${current.agent.name} ${reuse ? "请复用刚学会的技能处理下面的新数据。请自行从可用技能中选择适合的技能并按它的参数说明映射输入，必须实际调用 skill.run；不要重写算法或仅凭心算替代技能。" : "请完成一个明确可重复的数据转换。这是首次整理该方法，本次只需使用文件读写完成转换，不调用已有技能，也不要手工保存技能。"}\n` +
-        `转换要求：${scenario.instruction}\n本次输入数据：${JSON.stringify(scenario.inputs[stage])}\n` +
-        `先将本次原始输入 JSON 原样保存到 ${inputPath} 并用 file.read 读回，然后${reuse ? "运行选中的技能，将真实运行输出" : "按规则转换，将结果"}作为纯 JSON 保存到 ${outputPath}，再用 file.read 读取输出文件核对。输出文件不得包含 Markdown、解释文字或额外包装对象。最后报告两个文件路径与核对结果。\n` +
-        "只允许操作这两个本次测试文件，不运行 shell，不联网，不操作其他文件，不调用 memory.save。需要技能运行审批时等待，不绕过审批。";
+      const prompt = `@${current.agent.name} ${reuse ? "Reuse the skill you just learned to transform the new data below. Select the appropriate skill and map the data to its declared inputs. You must call skill.run; do not reimplement the algorithm or calculate the result yourself." : "Perform this repeatable data transformation. This is the first time you are working out the method. Use file reads and writes only, without calling an existing skill or saving a skill manually."}\n` +
+        `Transformation rules: ${scenario.instruction}\nInput data: ${JSON.stringify(scenario.inputs[stage])}\n` +
+        `First save the original input JSON exactly as given to ${inputPath} and read it back with file.read. Then ${reuse ? "Run the selected skill and use its actual output" : "Transform the data according to the rules and use the result"} and save it as plain JSON to ${outputPath}. Use file.read to verify the output file. Include no Markdown, commentary or additional object wrapper in that file. Report both paths and the verification result.\n` +
+        "Only access these two test files. Do not use a shell, the network, unrelated files or memory.save. Wait for approval if the skill requests it.";
       const evidence: TaskEvidence = {
         stage: stageName, requestId: `${runId}-${scenario.key}-${stageName}`, input: scenario.inputs[stage], expected: scenario.expected[stage],
         inputPath, outputPath, prompt, actions: [], approvals: [],
@@ -376,14 +376,14 @@ export async function main(): Promise<void> {
       report.environment.codeDigests[filename] = sha256(await readFile(filename));
     const login = await http("auth", "POST", { password });
     sessionCookie = login.headers.get("set-cookie")?.split(";")[0] || "";
-    check("real service issues an authenticated session", sessionCookie.startsWith("roost_session="), { authenticated: !!sessionCookie });
+    check("real service issues an authenticated session", sessionCookie.startsWith("roost_en_session="), { authenticated: !!sessionCookie });
     const boot = await api<Bootstrap>("bootstrap");
     report.model = boot.settings;
     report.environment.health = boot.health;
     check("real model and execution services are configured", boot.settings.hasApiKey && boot.health.model === true && boot.health.sandbox === true, { settings: boot.settings, health: boot.health });
     await persist();
     const aggregate: Scenario = {
-      key: "category-total", instruction: "输入是对象数组，每项有字符串 category 与整数 amount。按 category 合计 amount，将结果按 category 的 ASCII 字典序升序排列，返回对象数组，每项恰好包含 category 和整数 total。保留负数，空输入返回空数组。",
+      key: "category-total", instruction: "The input is an array of objects with a string category and integer amount. Sum amounts by category. Return objects containing exactly category and integer total, ordered by category in ascending ASCII order. Include negative values. Return an empty array for empty input.",
       inputs: [
         [{ category: "pear", amount: 7 }, { category: "apple", amount: 4 }, { category: "pear", amount: 5 }],
         [{ category: "citrus", amount: 9 }, { category: "apple", amount: -2 }, { category: "citrus", amount: 6 }, { category: "berry", amount: 4 }],
@@ -397,7 +397,7 @@ export async function main(): Promise<void> {
     };
     await runScenario(aggregate, 0);
     if (flags.includes("--include-dedupe")) await runScenario({
-      key: "unique-sort", instruction: "输入是 ASCII 小写字符串数组，删除完全相同的重复项，按 ASCII 字典序升序排列，返回字符串数组。不要去除字符串中的字符，不改变大小写，空输入返回空数组。",
+      key: "unique-sort", instruction: "The input is an array of lowercase ASCII strings. Remove exact duplicates and return the strings in ascending ASCII order. Preserve all characters and their case. Return an empty array for empty input.",
       inputs: [["pear", "apple", "pear"], ["zebra", "apple", "zebra", "berry", "apple"], ["kiwi", "kiwi", "apricot", "cherry"]],
       expected: [["apple", "pear"], ["apple", "berry", "zebra"], ["apricot", "cherry", "kiwi"]],
     }, 1);

@@ -22,11 +22,11 @@ node scripts/configure-runtime.mjs
 if ($LASTEXITCODE -ne 0) { throw 'Runtime settings could not be prepared.' }
 $compose = @('compose','-f','compose.infra.yaml','-f','compose.app.yaml','--env-file','.data/runtime.env')
 if (-not $NoBuild) {
-  docker build -f sandbox/Dockerfile -t roost-agent:0.1 .
+  docker build -f sandbox/Dockerfile -t roost-en-agent:0.1 .
   if ($LASTEXITCODE -ne 0) { throw 'Agent image build failed.' }
   & docker @compose build
   if ($LASTEXITCODE -ne 0) { throw 'Application build failed.' }
 }
 & docker @compose up -d --wait --wait-timeout 180
 if ($LASTEXITCODE -ne 0) { throw 'Some services did not become healthy. Run docker compose ps and inspect the affected service.' }
-Write-Host 'Roost is running. Open http://127.0.0.1:3100. The access password is saved in .data/ACCESS.txt.'
+Write-Host 'Roost is running. Open http://127.0.0.1:3101. The access password is saved in .data/ACCESS.txt.'

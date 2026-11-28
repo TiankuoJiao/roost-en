@@ -1,50 +1,69 @@
-# Roost · 常驻多 Agent 个人助理
+# Roost
 
-Roost 是一个可在手机和电脑浏览器使用的个人助理群。你可以请调研助手查资料、让文件助手整理成表格，再由管家汇总。各角色在服务器上执行任务，关闭页面后可以继续，重新打开群聊即可查看进度、工具回执和交付文件。
+Roost is a self-hosted workspace where personal agents share a chat. Ask Research to check sources, have Files turn the findings into a comparison table, and let the Coordinator bring the results back to you. Agents run on the server. You can close the browser, come back on another device and see the conversation, task history and files.
 
-## 本机启动
+[English edition](https://github.com/TiankuoJiao/roost-en) · [Original Chinese edition](https://github.com/TiankuoJiao/roost)
 
-准备 Node.js 22 和支持 Linux 容器的 Docker Desktop。在 Windows 启动 Docker Desktop 后，在仓库根目录打开 PowerShell 并运行：
+## Get started on Windows
+
+Install Node.js 22 and Docker Desktop with Linux containers enabled. Start Docker Desktop, then open PowerShell and run:
 
 ```powershell
+git clone https://github.com/TiankuoJiao/roost-en.git
+cd roost-en
 .\start.ps1
 ```
 
-打开 [本机 Roost](http://127.0.0.1:3100)，使用首次启动写入 `.data/ACCESS.txt` 的口令登录。在设置页配置自己的模型接口、模型名称和 API Key；所选模型需支持 JSON Schema 结构化输出。实际模型调用由你配置的服务计费。
+Open [Roost on this computer](http://127.0.0.1:3101). Sign in with the password generated in `.data/ACCESS.txt`. In **Settings**, enter your provider’s model name, service URL and API key. The provider must support JSON Schema structured outputs. Live tasks and evaluations use your provider’s model credits.
 
-使用 `.\stop.ps1` 停止服务，再次运行 `.\start.ps1` 可以恢复。Docker 数据卷保存任务、审批、记忆及各角色的文件。部署后，手机和电脑可以通过同一个 HTTPS 入口访问。
+Try this in a chat containing the Coordinator, Research and Files:
 
-## 功能
+> @Coordinator Ask Research to compare CSV and JSON using official documentation. Have Files save the comparison as formats.md, then give me the file and the two sources.
 
-- **群聊协作。** 支持通过 `@名称` 指派任务，并邀请自定义角色入群。任务交接时校验群成员、交付摘要和文件引用，子任务结束后向发起角色返回结果。
-- **工具执行。** 角色按需启动独立 Docker 容器，通过 Shell、文件和 Chromium 工具执行任务。删除、脚本、网页写操作和外部 MCP 调用可以请求一次、会话级或可撤销的长期授权。[执行环境](sandbox/README.md)
-- **记忆与技能。** 按日期记录任务事件，通过向量索引检索带来源的语义事实。成功任务中可复用的数据处理步骤可以生成 Skill，经过独立样本实跑验证后供后续任务使用。[自动技能](docs/automatic-skills.zh-CN.md)
-- **后台任务。** Inngest 驱动持久化步骤和重试。结果不明的写操作会暂停核对，避免重复执行。群内任务卡展示操作和交接记录。
+Run `.\stop.ps1` to stop the local services and `.\start.ps1` to resume them. Task records, permissions, memories and files persist on Docker volumes. A hosted deployment with an HTTPS endpoint lets phones and computers access the same workspace.
 
-项目使用 TypeScript、Next.js、React、Vercel AI SDK、PostgreSQL、pgvector、Redis、Docker、MCP 和 Inngest。
+## How it works
 
-## 评测
+- **Chat and handoffs.** Mention an agent to assign work directly, or invite custom agents to the chat. Each handoff checks the receiving agent’s membership and validates the summary and file references. Results return to the agent that delegated the work.
+- **Tools and permissions.** Each agent gets its own on-demand Docker container, persistent files and Chromium browser. Commands, deletions, browser writes and external MCP calls require scoped permission. You can approve an action once, for a chat or until revoked. [Execution service](sandbox/README.md)
+- **Memory and skills.** Roost records events by day, retrieves facts through a vector index and extracts reusable data transformations from successful tasks. Generated skills must pass independent tests before agents can use them. [Automatic skills](docs/automatic-skills.md)
+- **Background work.** Inngest persists workflow steps and retries transient failures. If a write loses its receipt, the workflow pauses until someone checks the outcome, preventing duplicate actions. Task history shows tool receipts and handoffs.
 
-2026-11-26 使用真实模型运行了 70 个用例，其中 68 个通过。54 项业务任务有 52 项完成；另有 16 项检查审批、拒绝或故障恢复等行为。业务任务、工具调用及助手交接分别计数。
+Built with TypeScript, Next.js, React, the Vercel AI SDK, PostgreSQL, pgvector, Redis, Docker, MCP and Inngest.
 
-| 指标 | 本轮结果 |
+## Evaluations
+
+The evaluation suite contains [50 baseline cases](evals/golden.json), [10 file tasks](evals/practical-files.json) and [10 research and planning tasks](evals/practical-research.json). The 70 cases include 54 business tasks and 16 checks for behaviours such as approvals, refusals and recovery.
+
+The English edition has a browser check for sign-in, navigation at desktop and phone widths, message retries and approval prompts. Run the app, then point the [UI check](components/ui-smoke.mjs) at it. It uses isolated responses so no model credits are needed.
+
+```powershell
+npm ci
+$env:ROOST_UI_ORIGIN = 'http://127.0.0.1:3101'
+node components/ui-smoke.mjs
+```
+
+On 28 November 2026, a live English test with GPT-4.1 asked the Coordinator to delegate a reminder to Calendar. Calendar created and read back exactly one entry, **Review portfolio**, for **15 January 2027 at 09:30 UTC** in an isolated test workspace. The Coordinator returned the verified title and time in English. This was a single end-to-end check.
+
+The following figures are historical results from the **original Chinese edition** on 26 November 2026. In that live run, 68 of 70 cases passed. Two research tasks returned incomplete evidence after opening the official sources.
+
+| Metric | Original Chinese run |
 | --- | --- |
-| 业务任务完成率 | 52/54（96.3%） |
-| 工具调用成功率 | 100/107（93.5%） |
-| 助手交接正确率 | 10/10（100%） |
-| 新增业务任务首次运行完成率 | 18/20（90%） |
+| Business tasks completed | 52/54 (96.3%) |
+| Successful tool calls | 100/107 (93.5%) |
+| Correct handoffs | 10/10 (100%) |
+| New business tasks, first attempt | 18/20 (90%) |
 
-两项未完成的任务分别要求从官网核对英国两地的夏季银行假日，以及根据两座景点的步行距离作选择。助手打开了官方来源，但未提取全部必要信息。以上数字来自这一轮运行。[基础用例](evals/golden.json) · [文件任务](evals/practical-files.json) · [调研与协作用例](evals/practical-research.json)
-
-在运行中的应用里进入「评测」可发起真实模型评测并查看逐题结果。若在开发环境运行工程检查，可以使用：
+To measure the English edition with your configured model, open **Evaluations**, select **Live model evaluation** and run the suite. The report lists the prompt, outcome, evidence and denominator for each metric. Engineering checks can also be run locally:
 
 ```powershell
 npm ci
 npm run build
 npm run typecheck
 npm test
+npm run eval
 ```
 
-## 许可
+## Licence
 
-Roost 按 GNU 通用公共许可证第 3 版或任何后续版本（GPL-3.0-or-later）发布。第三方依赖各自遵循其许可证。[完整许可证](LICENSE)
+Roost is licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later). Third-party dependencies retain their own licences. [Licence text](LICENSE)

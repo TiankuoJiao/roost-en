@@ -42,9 +42,9 @@ describe('layered memory', () => {
 
   it('supports lexical retrieval without silently inventing an embedding', async () => {
     const store = await memoryStore();
-    const target = await saveSemantic(store,{ownerId:'alice',agentId:'research',content:'报告应优先引用原始论文',sourceIds:['m']});
-    await saveSemantic(store,{ownerId:'alice',agentId:'files',content:'报告文件夹位置',sourceIds:['other']});
-    const results = await searchMemories(store,{ownerId:'alice',agentId:'research',query:'原始论文'});
+    const target = await saveSemantic(store,{ownerId:'alice',agentId:'research',content:'Prefer original research papers when citing evidence in reports',sourceIds:['m']});
+    await saveSemantic(store,{ownerId:'alice',agentId:'files',content:'Reports folder location',sourceIds:['other']});
+    const results = await searchMemories(store,{ownerId:'alice',agentId:'research',query:'original research papers'});
     expect(results.map(m=>m.id)).toEqual([target.id]);
     expect(results[0].embeddingModel).toBeUndefined();
   });

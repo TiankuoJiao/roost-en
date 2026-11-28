@@ -4,7 +4,7 @@ import { LeaseLostError,type Entity,type EntityKind,type Memory,type Store,type 
 const kinds = new Set<EntityKind>(['agent','room','message','task','approval','grant','action','trace','artifact','memory','calendar','mcp','evaluation','outbox','settings','skill_learning']);
 function assertKey(kind: EntityKind, id: string, ownerId: string) {
   if (!kinds.has(kind) || typeof id !== 'string' || !id.trim() || id.length > 250 || id.includes('\0') || typeof ownerId !== 'string' || !ownerId.trim() || ownerId.length > 250 || ownerId.includes('\0')) {
-    throw new Error('Invalid entity identity / 无效的实体身份');
+    throw new Error('Invalid entity identity');
   }
 }
 function assertEntity(kind: EntityKind, entity: Entity) {
@@ -71,7 +71,7 @@ export class DatabaseStore implements Store {
       ON CONFLICT(kind,id) DO UPDATE SET data=excluded.data,created_at=excluded.created_at,updated_at=excluded.updated_at
       WHERE roost_entities.owner_id=excluded.owner_id RETURNING data`,
       [kind,entity.id,entity.ownerId,JSON.stringify(entity),entity.createdAt,entity.updatedAt]);
-    if (!result.rows[0]) throw new Error('Entity owner mismatch / 实体所有者不匹配');
+    if (!result.rows[0]) throw new Error('Entity owner mismatch');
     return result.rows[0].data;
   }
   async put<T extends Entity>(kind: EntityKind, entity: T): Promise<T> {
@@ -96,10 +96,10 @@ export class DatabaseStore implements Store {
       await this.assertGuard(tx,ownerId);
       await this.lock(tx,kind,id);
       const existing = await tx.query<{owner_id:string;data:T}>('SELECT owner_id,data FROM roost_entities WHERE kind=$1 AND id=$2 FOR UPDATE',[kind,id]);
-      if (existing.rows[0] && existing.rows[0].owner_id !== ownerId) throw new Error('Entity owner mismatch / 实体所有者不匹配');
+      if (existing.rows[0] && existing.rows[0].owner_id !== ownerId) throw new Error('Entity owner mismatch');
       const value = fn(existing.rows[0]?.data ?? null);
       if (value === null) return null;
-      if (value.id !== id || value.ownerId !== ownerId) throw new Error('Mutation cannot change entity identity / 不能修改实体身份');
+      if (value.id !== id || value.ownerId !== ownerId) throw new Error('Mutation cannot change entity identity');
       return this.write(tx,kind,value);
     });
   }

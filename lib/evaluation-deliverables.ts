@@ -22,8 +22,8 @@ function matches(pattern: string, text: string) {
 }
 function contentErrors(label: string, text: string, required: string[] = [], forbidden: string[] = []) {
   const errors: string[] = [];
-  for (const pattern of required) if (!matches(pattern, text)) errors.push(`${label}缺少预期内容（${pattern}）`);
-  for (const pattern of forbidden) if (matches(pattern, text)) errors.push(`${label}包含应排除的内容（${pattern}）`);
+  for (const pattern of required) if (!matches(pattern, text)) errors.push(`${label} is missing required content (${pattern})`);
+  for (const pattern of forbidden) if (matches(pattern, text)) errors.push(`${label} contains excluded content (${pattern})`);
   return errors;
 }
 function output(record: ActionRecord): Record<string, unknown> {
@@ -69,9 +69,9 @@ function checkFile(file: ExpectedFile, ordered: ActionRecord[]): string[] {
     && ['file.write', 'file.delete'].includes(r.action.name) && r.state !== 'prepared'
     && samePath(output(r).path ?? r.action.args.path, file.path));
   const last = writes.at(-1);
-  if (!last || last.action.name !== 'file.write' || !confirmed(last)) return [`未确认目标文件的最终写入：${file.path}`];
+  if (!last || last.action.name !== 'file.write' || !confirmed(last)) return [`No confirmed final write for ${file.path}`];
   const text = fileText(last.action.args.content, last.action.args.encoding);
-  if (text === null) return [`目标文件缺少可核验内容：${file.path}`];
+  if (text === null) return [`No verifiable contents for ${file.path}`];
   if (file.readBack) {
     const read = ordered.slice(ordered.indexOf(last) + 1).some(r => {
       if (!confirmed(r)) return false;
@@ -81,21 +81,21 @@ function checkFile(file: ExpectedFile, ordered: ActionRecord[]): string[] {
         && last.result?.artifactIds?.includes(String(r.action.args.artifactId));
       return (sameFile || sameArtifact) && fileText(output(r).content, output(r).encoding) === text;
     });
-    if (!read) return [`缺少写入后内容一致的读回回执：${file.path}`];
+    if (!read) return [`No matching readback after writing ${file.path}`];
   }
   const errors = contentErrors(file.path, text, file.contentPatterns, file.absentPatterns);
   if (file.csv) {
     const rows = csvRows(text);
-    if (!rows || JSON.stringify(rows[0]) !== JSON.stringify(file.csv.header)) errors.push(`CSV 表头或格式与要求不符：${file.path}`);
+    if (!rows || JSON.stringify(rows[0]) !== JSON.stringify(file.csv.header)) errors.push(`CSV header or format mismatch in ${file.path}`);
     const sortedRows = (data: string[][]) => data.map(row => JSON.stringify(row)).sort();
     if (rows && JSON.stringify(sortedRows(rows.slice(1))) !== JSON.stringify(sortedRows(file.csv.rows)))
-      errors.push(`CSV 明细值、行数或重复项不匹配：${file.path}`);
+      errors.push(`CSV values, row count or duplicates do not match in ${file.path}`);
   }
   return errors;
 }
 
 export function checkDeliverables(checks: DeliverableChecks, answer: string, actions: ActionRecord[], events: Trace[]) {
-  const errors = contentErrors('最终答复', answer, checks.answerPatterns, checks.answerExcludes);
+  const errors = contentErrors('Final answer', answer, checks.answerPatterns, checks.answerExcludes);
   if (checks.files?.length) {
     const receiptOrder = new Map(events.filter(e => e.type === 'tool_result').map(e => [e.data.actionId, e.sequence]));
     const ordered = [...actions].sort((a, b) => {
@@ -113,7 +113,7 @@ export function checkDeliverables(checks: DeliverableChecks, answer: string, act
       const text = String(body.title ?? '') + '\n' + String(body.text ?? '');
       return Boolean(text.trim()) && (page.textPatterns ?? []).every(pattern => matches(pattern, text));
     });
-    if (!found) errors.push(`缺少指定页面的实读证据：${page.url}`);
+    if (!found) errors.push(`No verified page read for ${page.url}`);
   }
   return errors;
 }

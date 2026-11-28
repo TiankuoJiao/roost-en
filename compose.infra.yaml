@@ -1,15 +1,15 @@
-name: roost
+name: roost-en
 services:
   postgres:
     image: pgvector/pgvector:0.8.7-pg17-bookworm
-    container_name: roost-postgres
+    container_name: roost-en-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: roost
       POSTGRES_DB: roost
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
     command: ["postgres", "-c", "shared_buffers=64MB", "-c", "work_mem=4MB", "-c", "max_connections=30", "-c", "max_wal_size=256MB"]
-    ports: ["127.0.0.1:55432:5432"]
+    ports: ["127.0.0.1:55433:5432"]
     volumes: ["postgres-data:/var/lib/postgresql/data"]
     networks: [backend]
     mem_limit: 320m
@@ -24,12 +24,12 @@ services:
       options: {max-size: "5m", max-file: "2"}
   redis:
     image: redis:8.10.3-alpine
-    container_name: roost-redis
+    container_name: roost-en-redis
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
     command: ["sh", "-c", "exec redis-server --appendonly yes --appendfsync everysec --requirepass \"$$REDIS_PASSWORD\" --maxmemory 96mb --maxmemory-policy noeviction"]
-    ports: ["127.0.0.1:56379:6379"]
+    ports: ["127.0.0.1:56380:6379"]
     volumes: ["redis-data:/data"]
     networks: [backend]
     mem_limit: 128m
@@ -43,27 +43,27 @@ services:
       driver: json-file
       options: {max-size: "5m", max-file: "2"}
   sandbox-broker:
-    image: roost-broker:0.1
+    image: roost-en-broker:0.1
     build:
       context: .
       dockerfile: sandbox/Dockerfile.broker
-    container_name: roost-sandbox-broker
+    container_name: roost-en-sandbox-broker
     restart: unless-stopped
     init: true
     environment:
       ROOST_SANDBOX_TOKEN: ${ROOST_SANDBOX_TOKEN:?Set ROOST_SANDBOX_TOKEN}
-      ROOST_SANDBOX_IMAGE: roost-agent:0.1
-      ROOST_SANDBOX_NETWORK: roost-sandboxes
-      ROOST_EGRESS_PROXY: http://roost-sandbox-broker:8081
+      ROOST_SANDBOX_IMAGE: roost-en-agent:0.1
+      ROOST_SANDBOX_NETWORK: roost-en-sandboxes
+      ROOST_EGRESS_PROXY: http://roost-en-sandbox-broker:8081
       ROOST_BROKER_DATA: /data/actions
-    ports: ["127.0.0.1:${ROOST_BROKER_PORT:-58080}:8080"]
+    ports: ["127.0.0.1:${ROOST_BROKER_PORT:-58082}:8080"]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - broker-data:/data
     networks:
       backend: {}
       sandboxes:
-        aliases: [roost-sandbox-broker]
+        aliases: [roost-en-sandbox-broker]
     mem_limit: 160m
     cpus: 0.5
     security_opt: ["no-new-privileges:true"]
@@ -72,14 +72,14 @@ services:
       options: {max-size: "5m", max-file: "2"}
 networks:
   backend:
-    name: roost-backend
+    name: roost-en-backend
   sandboxes:
-    name: roost-sandboxes
+    name: roost-en-sandboxes
     internal: true
 volumes:
   postgres-data:
-    name: roost-postgres-data
+    name: roost-en-postgres-data
   redis-data:
-    name: roost-redis-data
+    name: roost-en-redis-data
   broker-data:
-    name: roost-broker-data
+    name: roost-en-broker-data

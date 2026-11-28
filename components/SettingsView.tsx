@@ -102,7 +102,7 @@ export default function SettingsView({
         },
       });
       setApiKey("");
-      setNotice("模型设置已保存。");
+      setNotice("Model settings saved.");
       onChange();
     } catch (e) {
       setError(errorMessage(e));
@@ -139,7 +139,7 @@ export default function SettingsView({
           Array.isArray(headers) ||
           Object.values(headers).some((v) => typeof v !== "string")
         )
-          throw new Error("请求头应为名称和值均为文本的 JSON 对象。");
+          throw new Error("Enter headers as a JSON object with text keys and values.");
       }
       await api("/api/mcp", {
         method: "POST",
@@ -207,38 +207,38 @@ export default function SettingsView({
   }
   const healthItems = [
     {
-      name: "模型服务",
+      name: "Model provider",
       ok: health.model,
-      detail: health.model ? "已配置" : "需要配置",
+      detail: health.model ? "Configured" : "Setup required",
     },
     {
-      name: "任务存储",
+      name: "Task storage",
       ok: Boolean(health.database),
-      detail: health.database || "未连接",
+      detail: health.database || "Disconnected",
     },
     {
-      name: "事件连接",
+      name: "Event queue",
       ok: health.redis,
-      detail: health.redis ? "已连接" : "未连接",
+      detail: health.redis ? "Connected" : "Disconnected",
     },
     {
-      name: "后台工作流",
+      name: "Background workflows",
       ok: health.workflow,
-      detail: health.workflow ? "已连接" : "未连接",
+      detail: health.workflow ? "Connected" : "Disconnected",
     },
     {
-      name: "助手工作空间",
+      name: "Agent workspaces",
       ok: health.sandbox,
-      detail: health.sandbox ? "可用" : "未连接",
+      detail: health.sandbox ? "Available" : "Disconnected",
     },
   ];
   return (
     <div className="page-content">
       <div className="page-title">
         <div>
-          <span className="eyebrow">你的工作空间</span>
-          <h1>设置</h1>
-          <p>配置模型、连接工具，并管理曾经允许的操作。</p>
+          <span className="eyebrow">Your workspace</span>
+          <h1>Settings</h1>
+          <p>Configure your model, connect tools and manage saved permissions.</p>
         </div>
       </div>
       <InlineError error={!form && !tools ? error : ""} />
@@ -249,11 +249,11 @@ export default function SettingsView({
       )}
       <section className="settings-section">
         <div className="section-heading">
-          <h2>服务状态</h2>
+          <h2>Service status</h2>
           <button
             className="icon-button"
             onClick={onChange}
-            aria-label="刷新服务状态"
+            aria-label="Refresh service status"
           >
             <RefreshCw size={17} />
           </button>
@@ -281,21 +281,21 @@ export default function SettingsView({
         <div className="section-heading">
           <h2>
             <KeyRound size={19} />
-            模型连接
+            Model connection
           </h2>
-          <span className="muted small">密钥仅保存在服务端</span>
+          <span className="muted small">The key is stored on the server</span>
         </div>
         <div className="settings-form">
           <label className="field-label">
-            模型名称
+            Model name
             <input
               value={model}
               onChange={(e) => setModel(e.target.value)}
-              placeholder="填写服务商支持的模型名称"
+              placeholder="Enter a model supported by your provider"
             />
           </label>
           <label className="field-label">
-            服务地址
+            Service URL
             <input
               type="url"
               value={baseUrl}
@@ -304,7 +304,7 @@ export default function SettingsView({
             />
           </label>
           <label className="field-label full">
-            API 密钥
+            API key
             <input
               type="password"
               value={apiKey}
@@ -312,8 +312,8 @@ export default function SettingsView({
               autoComplete="new-password"
               placeholder={
                 settings.hasApiKey
-                  ? "已有密钥；留空保留当前密钥"
-                  : "填写 API 密钥"
+                  ? "Leave blank to keep the saved key"
+                  : "Enter an API key"
               }
             />
           </label>
@@ -327,7 +327,7 @@ export default function SettingsView({
             ) : (
               <Save size={16} />
             )}
-            保存设置
+            Save settings
           </button>
         </div>
       </section>
@@ -335,7 +335,7 @@ export default function SettingsView({
         <div className="section-heading">
           <h2>
             <Link2 size={19} />
-            MCP 工具连接
+            MCP connections
           </h2>
           <button
             className="button secondary small-button"
@@ -345,11 +345,11 @@ export default function SettingsView({
             }}
           >
             <Plus size={15} />
-            添加连接
+            Add connection
           </button>
         </div>
         <p className="muted">
-          通过 MCP 接入外部工具。会改变资料或发送内容的操作仍需授权。
+          Connect external tools through MCP. Actions that change or send data require permission.
         </p>
         {loading ? (
           <Spinner />
@@ -366,8 +366,8 @@ export default function SettingsView({
                   </h3>
                   <p>{connection.url}</p>
                   <small>
-                    {connection.allowedTools.length} 个允许的工具
-                    {connection.hasHeaders ? " · 已保存连接凭据" : ""}
+                    Permitted tools · {connection.allowedTools.length}
+                    {connection.hasHeaders ? " · Credentials saved" : ""}
                   </small>
                 </div>
                 <div className="button-row">
@@ -376,12 +376,12 @@ export default function SettingsView({
                     disabled={busy === connection.id}
                     onClick={() => discover(connection)}
                   >
-                    选择工具
+                    Select tools
                   </button>
                   <button
                     className="icon-button"
                     disabled={busy === connection.id}
-                    aria-label={connection.enabled ? "停用连接" : "启用连接"}
+                    aria-label={connection.enabled ? "Disable connection" : "Enable connection"}
                     onClick={() =>
                       changeConnection(connection, {
                         enabled: !connection.enabled,
@@ -399,18 +399,18 @@ export default function SettingsView({
             ))}
           </div>
         ) : (
-          <p className="muted small">还没有添加外部工具连接。</p>
+          <p className="muted small">No external tools connected.</p>
         )}
       </section>
       <section className="settings-section">
         <div className="section-heading">
           <h2>
             <ShieldCheck size={19} />
-            已保存授权
+            Saved permissions
           </h2>
         </div>
         <p className="muted">
-          这里可以撤销本会话和永久授权。每次审批都会显示具体工具与目标。
+          Revoke chat or ongoing permissions here. Each approval shows the exact tool and target.
         </p>
         {loading ? (
           <Spinner />
@@ -423,16 +423,16 @@ export default function SettingsView({
                   <div>
                     <strong>
                       {agents.find((a) => a.id === grant.agentId)?.name ||
-                        "助手"}{" "}
+                        "Agent"}{" "}
                       · {grant.tool}
                     </strong>
                     <p>{grant.resource}</p>
                     <small>
                       {grant.scope === "once"
-                        ? "仅一次"
+                        ? "Once"
                         : grant.scope === "session"
-                          ? "本会话"
-                          : "永久授权"}{" "}
+                          ? "This chat"
+                          : "Until revoked"}{" "}
                       · {formatTime(grant.createdAt)}
                     </small>
                   </div>
@@ -442,33 +442,33 @@ export default function SettingsView({
                     onClick={() => revoke(grant)}
                   >
                     <X size={14} />
-                    撤销
+                    Revoke
                   </button>
                 </article>
               ))}
           </div>
         ) : (
-          <p className="muted small">暂无有效的已保存授权。</p>
+          <p className="muted small">No active permissions.</p>
         )}
       </section>
       {form && (
         <Modal
-          title="添加 MCP 连接"
+          title="Add MCP connection"
           onClose={() => {
             if (!busy) setForm(false);
           }}
         >
           <div className="form-stack">
             <label className="field-label">
-              连接名称
+              Connection name
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="例如：我的知识库"
+                placeholder="For example, team knowledge base"
               />
             </label>
             <label className="field-label">
-              服务地址
+              Service URL
               <input
                 type="url"
                 value={url}
@@ -477,7 +477,7 @@ export default function SettingsView({
               />
             </label>
             <label className="field-label">
-              请求头 JSON 可选
+              Request headers as JSON (optional)
               <textarea
                 className="code-input"
                 rows={3}
@@ -488,12 +488,12 @@ export default function SettingsView({
               />
             </label>
             <label className="field-label">
-              允许的工具名 可选
+              Permitted tool names (optional)
               <textarea
                 rows={3}
                 value={allowedTools}
                 onChange={(e) => setAllowedTools(e.target.value)}
-                placeholder="每行一个；也可保存后读取工具列表。"
+                placeholder="Enter one per line, or choose tools after saving."
               />
             </label>
             <InlineError error={error} />
@@ -507,20 +507,20 @@ export default function SettingsView({
               ) : (
                 <Plus size={16} />
               )}
-              保存连接
+              Save connection
             </button>
           </div>
         </Modal>
       )}
       {tools && (
         <Modal
-          title="选择允许的工具"
+          title="Choose permitted tools"
           onClose={() => {
             if (!busy) setTools(null);
           }}
         >
           <p className="muted">
-            只向助手开放勾选的工具。工具的介绍属于外部资料，不会改变授权规则。
+            Agents can use the selected tools. External tool descriptions do not grant permissions.
           </p>
           <div className="tool-checklist">
             {tools.items.map((tool) => (
@@ -559,7 +559,7 @@ export default function SettingsView({
             }}
           >
             <Check size={16} />
-            保存工具范围
+            Save permitted tools
           </button>
         </Modal>
       )}

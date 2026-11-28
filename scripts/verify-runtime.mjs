@@ -12,7 +12,7 @@ await checked('Web page is reachable',async()=>assert.equal((await fetch(base+'/
 await checked('Anonymous data access is rejected',async()=>assert.equal((await fetch(base+'/api/bootstrap')).status,401));
 await checked('Access password creates a server session',async()=>{
   const response=await fetch(base+'/api/auth',{method:'POST',headers:{'content-type':'application/json',origin},body:JSON.stringify({password:config.ROOST_ACCESS_PASSWORD})});
-  assert.equal(response.status,200);cookie=response.headers.get('set-cookie').split(';')[0];assert.match(cookie,/^roost_session=/);
+  assert.equal(response.status,200);cookie=response.headers.get('set-cookie').split(';')[0];assert.match(cookie,/^roost_en_session=/);
 });
 await checked('Database, Redis, browser broker and workflows are reachable',async()=>{
   const response=await fetch(base+'/api/bootstrap',{headers:{cookie}});assert.equal(response.status,200);
@@ -20,7 +20,7 @@ await checked('Database, Redis, browser broker and workflows are reachable',asyn
   assert.equal(data.health.database,'PostgreSQL + pgvector');
 });
 await checked('Inngest has registered the Roost app',async()=>{
-  const response=await fetch('http://127.0.0.1:8288/v0/gql',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:'{ apps { id name functions { name } } }'})});
+  const response=await fetch('http://127.0.0.1:8289/v0/gql',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:'{ apps { id name functions { name } } }'})});
   const data=await response.json(),app=data.data.apps.find(app=>app.name==='roost');assert.ok(app);
   for(const name of ['task-runner','calendar-reminder','nightly-memory','evaluation-runner','skill-learning'])assert.ok(app.functions.some(fn=>fn.name===name),'Workflow not registered: '+name);
 });

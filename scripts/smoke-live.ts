@@ -12,7 +12,7 @@ const store=await createStore(),ownerId='smoke-'+randomUUID();
 try{
   await seedWorkspace(store,ownerId);
   const {task}=await createTask(store,ownerId,{roomId:ownerId+'-welcome',requestId:'handoff-file',evaluation:true,dispatch:false,
-    content:'@管家 请把文件写作交给群里的文件助手：在工作区创建 roost-smoke.txt，内容必须是「Roost 真实协作验证成功」。文件助手实际写入后把结果交回管家，管家汇报真实文件路径。不要调用 shell，不需要搜索网页。'});
+    content:'@Coordinator Ask Files to create roost-smoke.txt with the exact text "Roost collaboration verified". After writing it, Files should return the result to you. Report the actual path. Do not run shell commands or search the web.'});
   await store.put('task',{...task,maxTurns:10});
   let current=task;
   for(let i=0;i<20;i++){
@@ -27,6 +27,6 @@ try{
   const report={ownerId,taskId:task.id,status:current.status,result:current.result,turns:current.turns,handoffs:events.filter(e=>e.type==='handoff').map(e=>e.data),returns:events.filter(e=>e.type==='return').length,artifacts,file};
   await mkdir('.data',{recursive:true});await writeFile('.data/live-smoke.json',JSON.stringify(report,null,2));
   console.log(JSON.stringify(report));
-  if(current.status!=='completed'||!artifact||!file?.ok||!JSON.stringify(file.output).includes('Roost 真实协作验证成功')||!report.handoffs.some(h=>h.accepted===true)||!report.returns)process.exitCode=1;
+  if(current.status!=='completed'||!artifact||!file?.ok||!JSON.stringify(file.output).includes('Roost collaboration verified')||!report.handoffs.some(h=>h.accepted===true)||!report.returns)process.exitCode=1;
 }catch(error){console.error(error instanceof Error?error.message:'Smoke failed');process.exitCode=1;}
 finally{await redisClient()?.quit();await store.close();}

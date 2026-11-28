@@ -8,7 +8,7 @@ import type {ActionRecord,Store,Task,ToolAction,ToolResult} from './types';
 
 export const publicSearchTool={
   name:'web.search',
-  description:'搜索公开网页，返回可实际打开的候选链接。query 只写简短公开关键词，例如英文地名、商家类型、菜系，勿包含会话内容、个人信息或密钥。可选 allowedDomains 限定域名列表。结果是线索；须用 browser.open 核实详情。每个任务最多两次不同的搜索。',
+  description:'Search the public web for links to open and verify. Use brief public keywords (for example, a city, business type and cuisine). Exclude conversation text, personal details and secrets. Optionally restrict allowedDomains. Results are leads; verify the details with browser.open. Each task may make up to two different searches.',
 };
 type Settings=Awaited<ReturnType<typeof modelSettings>>;
 export function supportsPublicSearch(settings:Settings){
@@ -17,7 +17,7 @@ export function supportsPublicSearch(settings:Settings){
 }
 const inputSchema=z.object({
   query:z.string().trim().min(2).max(240)
-    .refine(value=>!/[\r\n@]|https?:\/\/|\b(?:sk-[\w-]{12,}|bearer\s+\S+)/i.test(value),'只填写公开关键词'),
+    .refine(value=>!/[\r\n@]|https?:\/\/|\b(?:sk-[\w-]{12,}|bearer\s+\S+)/i.test(value),'Use only public keywords'),
   allowedDomains:z.array(z.string().toLowerCase().regex(/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/)).min(1).max(6).optional(),
 }).strict();
 const receiptSchema=z.object({
@@ -28,15 +28,15 @@ const failure=(error:string):ToolResult=>({ok:false,uncertain:false,output:{disc
 
 export async function searchPublicWeb(store:Store,task:Task,action:ToolAction):Promise<ToolResult>{
   const input=inputSchema.safeParse(action.args);
-  if(!input.success)return failure('请输入简短的公开搜索词；限定站点时只填写公开域名。');
+  if(!input.success)return failure('Enter short public search terms. Use public domain names to restrict the results.');
   const {query,allowedDomains}=input.data;
   const previous=(await store.list<ActionRecord>('action',task.ownerId)).filter(record=>record.taskId===task.id&&record.id!==action.id&&record.action.name===publicSearchTool.name);
   const key=(value:unknown)=>JSON.stringify(value??[]);
   const repeat=previous.find(record=>String(record.action.args.query).trim().toLowerCase()===query.toLowerCase()&&key(record.action.args.allowedDomains)===key(allowedDomains));
-  if(repeat)return repeat.result??failure('相同查询已经尝试，请使用已有的链接。');
-  if(previous.length>=2)return failure('本任务已尝试两次搜索，请从前面找到的链接核实资料。');
+  if(repeat)return repeat.result??failure('This query was already attempted. Use an existing result link.');
+  if(previous.length>=2)return failure('This task has already made two searches. Open an earlier result to verify the details.');
   const settings=await modelSettings(store,task.ownerId);
-  if(!supportsPublicSearch(settings))return failure('当前模型服务未启用公开网页搜索，可打开已知的公开网址。');
+  if(!supportsPublicSearch(settings))return failure('Public web search is unavailable with this provider. Open a known public URL.');
   const openai=createOpenAI({apiKey:settings.apiKey,baseURL:'https://api.openai.com/v1',fetch:(url,options)=>fetch(url,{...options,redirect:'error'})});
   try{
     const search=await generateText({
@@ -48,7 +48,7 @@ export async function searchPublicWeb(store:Store,task:Task,action:ToolAction):P
       prompt:query,
     });
     const receipt=receiptSchema.safeParse(search.toolResults.find(result=>result.toolName==='web_search')?.output);
-    if(!receipt.success)return failure('搜索服务没有返回真实检索记录，可打开已知的公开网址。');
+    if(!receipt.success)return failure('The provider returned no search receipt. Open a known public URL.');
     const links=new Map<string,{url:string;title?:string}>();
     const citations=search.sources.flatMap(source=>source.sourceType==='url'?[{url:source.url,title:source.title}]:[]);
     for(const source of [...citations,...(receipt.data.sources??[]).flatMap(source=>source.type==='url'&&source.url?[{url:source.url,title:undefined}]:[])]){
@@ -62,6 +62,6 @@ export async function searchPublicWeb(store:Store,task:Task,action:ToolAction):P
     }
     return {ok:true,output:{discoveryOnly:true,results:[...links.values()]}};
   }catch{
-    return failure('公开网页搜索暂时不可用，请核对已知的官方网页或说明缺少哪些资料。');
+    return failure('Public web search is temporarily unavailable. Check a known official page or report what is missing.');
   }
 }

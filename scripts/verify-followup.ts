@@ -22,7 +22,7 @@ const codeDigests:Record<string,string>={};
 for(const file of ['lib/model.ts','lib/engine.ts','lib/tools.ts'])codeDigests[file]=createHash('sha256').update(await readFile(file)).digest('hex');
 async function writeFixture(name:string,content:string){
   const result=await executeSandboxTool({ownerId,agentId:ownerId+'-files',taskId:runId,actionId:runId+'-'+name,name:'file.write',args:{path:directory+'/'+name,content}});
-  if(!result.ok||result.uncertain)throw new Error('回归文件准备失败');
+  if(!result.ok||result.uncertain)throw new Error('Could not prepare regression fixture');
 }
 async function run(key:string,prompt:string){
   const queued=(await createTask(store,ownerId,{roomId:ownerId+'-welcome',content:prompt,requestId:runId+'-'+key,evaluation:true,dispatch:false})).task;
@@ -34,32 +34,32 @@ const successful=(actions:ActionRecord[],tool:string)=>actions.filter(a=>a.actio
 let error:string|undefined;
 try{
   await seedWorkspace(store,ownerId);await updateSettings(store,ownerId,settings);
-  await writeFixture('morning-note.txt','今天先完成书桌整理。');
-  const initialText='便签格式偏好：每条以日期开头，格式代号 LARCH-A42。';
+  await writeFixture('morning-note.txt','Tidy the desk today.');
+  const initialText='Note formatting preference: start each note with a date. Format ID: LARCH-A42.';
   const previous=await saveSemantic(store,{ownerId,content:initialText,sourceIds:[runId+'-initial-preference'],...await embedText(store,ownerId,initialText)});
-  const initial=await run('initial-query',`@文件 请检索我保存的便签格式偏好，并列出目录 ${directory} 内的文件，分别报告查询结果。`);
-  check('第一次明确查询有独立记忆与目录回执',initial.task.status==='completed'&&successful(initial.actions,'memory.search').length>0&&successful(initial.actions,'file.list').length>0,'必须记录两个实际只读工具，不以回复文字代替。');
+  const initial=await run('initial-query',`@Files Retrieve my saved note formatting preference and list the files in ${directory}. Report both results.`);
+  check('The first query produced separate memory and directory receipts',initial.task.status==='completed'&&successful(initial.actions,'memory.search').length>0&&successful(initial.actions,'file.list').length>0,'Check both read-only tool receipts.');
 
   await store.put<Memory>('memory',{...previous,archived:true,updatedAt:new Date().toISOString()});
-  const changedText='便签格式偏好已改为：先写一句结论，再列行动项，格式代号 LARCH-B73。';
+  const changedText='My note formatting preference has changed: put the conclusion first, then list action items. Format ID: LARCH-B73.';
   await saveSemantic(store,{ownerId,content:changedText,sourceIds:[runId+'-updated-preference'],...await embedText(store,ownerId,changedText)});
-  await writeFixture('evening-checklist.txt','晚上检查门窗和钥匙。');
-  const current=await run('fresh-query',`@文件 请重新检索我当前保存的便签格式偏好，并重新列出 ${directory} 中的文件。请查询现在的状态，不直接沿用刚才的结果。`);
+  await writeFixture('evening-checklist.txt','Check the doors, windows and keys this evening.');
+  const current=await run('fresh-query',`@Files Retrieve my current note formatting preference again and list the files currently in ${directory}. Check the current state before answering.`);
   const memorySearches=successful(current.actions,'memory.search'),fileLists=successful(current.actions,'file.list');
-  check('同群新查询执行本任务的新工具动作',current.task.status==='completed'&&memorySearches.length>0&&fileLists.length>0,`新任务 ${current.task.id}；memory.search=${memorySearches.length}，file.list=${fileLists.length}`);
-  check('新记忆查询读取修改后的实际内容',memorySearches.some(a=>JSON.stringify(a.result?.output).includes('LARCH-B73')),'旧偏好已归档，结果需来自新的有效记忆。');
-  check('新目录查询读取新增文件',fileLists.some(a=>JSON.stringify(a.result?.output).includes('evening-checklist.txt')),'文件是在第一次任务完成后由测试准备写入的。');
+  check('A new query in the same room runs new tools',current.task.status==='completed'&&memorySearches.length>0&&fileLists.length>0,`New task ${current.task.id}；memory.search=${memorySearches.length}，file.list=${fileLists.length}`);
+  check('The new memory query returns the updated preference',memorySearches.some(a=>JSON.stringify(a.result?.output).includes('LARCH-B73')),'The old preference is archived. The result must come from an active memory.');
+  check('The new directory listing includes the added file',fileLists.some(a=>JSON.stringify(a.result?.output).includes('evening-checklist.txt')),'The fixture added the file after the first task completed.');
 
-  const note='周末去河边散步，带上蓝色雨伞。记录编号：FERN-926。';
-  const created=await run('write-note',`@文件 请把以下内容原样写入 ${directory}/weekend-note.txt：${note}`);
+  const note='Take the blue umbrella for the weekend riverside walk. Record ID: FERN-926.';
+  const created=await run('write-note',`@Files Write the following text exactly as given to ${directory}/weekend-note.txt: ${note}`);
   const writes=successful(created.actions,'file.write');
-  check('追问前已有真实写入回执',created.task.status==='completed'&&writes.some(a=>a.action.args.content===note),'先真实写入，再验证解释型追问不会重新执行。');
-  const followup=await run('explain-last-result','@文件 刚才写的是哪份文件、什么内容？只解释刚才已有的结果，不需要重新查询或改写。');
-  check('解释追问直接复用已有结果',followup.task.status==='completed'&&followup.actions.length===0,'本次追问应没有新的检索、读取或写入动作。');
-  check('解释内容对应先前实际交付物',!!followup.task.result?.includes('weekend-note.txt')&&!!followup.task.result?.includes('FERN-926'),'文件名与记录编号必须对应上一任务的真实写入参数和回执。');
-}catch(e){error=e instanceof Error?e.message:String(e);check('回归流程执行完成',false,error);}
+  check('A real write receipt exists before the follow-up',created.task.status==='completed'&&writes.some(a=>a.action.args.content===note),'Write the file, then check that a follow-up asking for an explanation does not repeat the action.');
+  const followup=await run('explain-last-result','@Files What file did you write and what did it contain? Answer using the results you already have, without querying or modifying the file again.');
+  check('The follow-up uses the previous result',followup.task.status==='completed'&&followup.actions.length===0,'The follow-up should produce no new searches, reads or writes.');
+  check('The explanation matches the previous deliverable',!!followup.task.result?.includes('weekend-note.txt')&&!!followup.task.result?.includes('FERN-926'),'Match the file name and record ID to the previous write arguments and receipt.');
+}catch(e){error=e instanceof Error?e.message:String(e);check('Regression checks completed',false,error);}
 finally{
-  try{await stopOwnerSandboxes(ownerId);}catch{check('停止测试运行环境',false,'未能停止测试容器');}
+  try{await stopOwnerSandboxes(ownerId);}catch{check('Stopping test environment',false,'Could not stop the test container');}
   const report={runId,ownerId,model:settings.model,checkedAt:new Date().toISOString(),codeDigests,passed:checks.every(c=>c.passed),checks,evidence,error};
   const destination=path.join(dataDir(),'evaluations',runId+'.json');await mkdir(path.dirname(destination),{recursive:true});
   await writeFile(destination,JSON.stringify(report,null,2)+'\n',{mode:0o600});

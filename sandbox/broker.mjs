@@ -14,18 +14,18 @@ export function createBroker(options={}){
   const docker=options.docker||new Docker({socketPath:process.env.DOCKER_SOCKET||'/var/run/docker.sock'});
   const token=options.token||process.env.ROOST_SANDBOX_TOKEN;
   if(!token||token.length<24)throw new Error('ROOST_SANDBOX_TOKEN must contain at least 24 characters');
-  const image=options.image||process.env.ROOST_SANDBOX_IMAGE||'roost-agent:0.1';
+  const image=options.image||process.env.ROOST_SANDBOX_IMAGE||'roost-en-agent:0.1';
   const skillScope=createHash('sha256').update(token).digest('hex');
   const executeSkill=createSkillExecutor({docker,image,scope:skillScope});
-  const network=options.network||process.env.ROOST_SANDBOX_NETWORK||'roost-sandboxes';
-  const proxy=options.proxy||process.env.ROOST_EGRESS_PROXY||'http://roost-sandbox-broker:8081';
+  const network=options.network||process.env.ROOST_SANDBOX_NETWORK||'roost-en-sandboxes';
+  const proxy=options.proxy||process.env.ROOST_EGRESS_PROXY||'http://roost-en-sandbox-broker:8081';
   const journal=new ActionJournal(options.stateDir||process.env.ROOST_BROKER_DATA||'/data/actions');
   const locks=new Map();
   const activity=new Map();
   const idleMs=options.idleMs??Math.max(60_000,Number(process.env.ROOST_SANDBOX_IDLE_MS)||900_000);
   async function serial(key,fn){const previous=locks.get(key)||Promise.resolve();const next=previous.catch(()=>undefined).then(fn);locks.set(key,next);try{return await next;}finally{if(locks.get(key)===next)locks.delete(key);}}
   async function networkReady(){
-    let info;try{info=await docker.getNetwork(network).inspect();}catch(error){if(error.statusCode!==404)throw error;await docker.createNetwork({Name:network,Internal:true,CheckDuplicate:true,Labels:{'roost.managed':'sandboxes'}});info=await docker.getNetwork(network).inspect();}
+    let info;try{info=await docker.getNetwork(network).inspect();}catch(error){if(error.statusCode!==404)throw error;await docker.createNetwork({Name:network,Internal:true,CheckDuplicate:true,Labels:{'roost-en.managed':'sandboxes'}});info=await docker.getNetwork(network).inspect();}
     if(!info.Internal)throw new Error('Sandbox network must be internal-only');
   }
   async function runExec(container,action,health=false){
@@ -48,10 +48,10 @@ export function createBroker(options={}){
   async function ensureContainer(ownerId,agentId){
     await networkReady();const identity=sandboxIdentity(ownerId,agentId);let container=docker.getContainer(identity.name);
     activity.set(identity.hash,{ownerId,agentId,name:identity.name,lastUsedAt:Date.now()});
-    try{const info=await container.inspect();if(info.Config?.Labels?.['roost.managed']!=='agent-v1'||info.Config?.Labels?.['roost.identity']!==identity.hash)throw new Error('Container ownership mismatch');if(!info.State?.Running)await container.start();}
+    try{const info=await container.inspect();if(info.Config?.Labels?.['roost-en.managed']!=='agent-v1'||info.Config?.Labels?.['roost.identity']!==identity.hash)throw new Error('Container ownership mismatch');if(!info.State?.Running)await container.start();}
     catch(error){if(error.statusCode!==404)throw error;await docker.getImage(image).inspect();
       try{const volume=await docker.getVolume(identity.volume).inspect();if(volume.Labels?.['roost.identity']!==identity.hash)throw new Error('Volume ownership mismatch');}
-      catch(error){if(error.statusCode!==404)throw error;await docker.createVolume({Name:identity.volume,Labels:{'roost.managed':'workspace-v1','roost.identity':identity.hash}});}
+      catch(error){if(error.statusCode!==404)throw error;await docker.createVolume({Name:identity.volume,Labels:{'roost-en.managed':'workspace-v1','roost.identity':identity.hash}});}
       container=await docker.createContainer(containerConfig(ownerId,agentId,{image,network,proxy}));await container.start();
     }
     for(let attempt=0;attempt<10;attempt++){
@@ -61,8 +61,8 @@ export function createBroker(options={}){
     throw new Error('Sandbox worker is not ready');
   }
   async function managedContainers(){
-    const rows=await docker.listContainers({all:false,filters:{label:['roost.managed=agent-v1']}});
-    return rows.filter(row=>row.Labels?.['roost.managed']==='agent-v1'&&/^[a-f0-9]{32}$/.test(row.Labels?.['roost.identity']||''));
+    const rows=await docker.listContainers({all:false,filters:{label:['roost-en.managed=agent-v1']}});
+    return rows.filter(row=>row.Labels?.['roost-en.managed']==='agent-v1'&&/^[a-f0-9]{32}$/.test(row.Labels?.['roost.identity']||''));
   }
   async function stopContainer(row,now,idleOnly=false){
     const hash=row.Labels['roost.identity'];
@@ -71,7 +71,7 @@ export function createBroker(options={}){
       const last=activity.get(hash);
       if(idleOnly&&(!last||now-last.lastUsedAt<idleMs))return false;
       const container=docker.getContainer(row.Id),info=await container.inspect();
-      if(info.Config?.Labels?.['roost.managed']!=='agent-v1'||info.Config?.Labels?.['roost.identity']!==hash)throw new Error('Container ownership mismatch');
+      if(info.Config?.Labels?.['roost-en.managed']!=='agent-v1'||info.Config?.Labels?.['roost.identity']!==hash)throw new Error('Container ownership mismatch');
       if(!info.State?.Running)return false;
       await container.stop({t:15});activity.delete(hash);return true;
     });
@@ -100,8 +100,8 @@ export function createBroker(options={}){
     const reply=(status,value)=>{res.writeHead(status);res.end(JSON.stringify(value));};
     if(!sameToken(req.headers.authorization,token)){reply(401,{ok:false,output:'Unauthorized'});return;}
     if(req.method==='GET'&&req.url==='/health'){
-      try{await docker.ping();await docker.getImage(image).inspect();await networkReady();reply(200,{available:true,detail:'Docker 执行服务及 Agent 镜像已就绪'});}
-      catch{reply(200,{available:false,detail:'Docker 服务、隔离网络或 Agent 镜像尚未就绪'});}return;
+      try{await docker.ping();await docker.getImage(image).inspect();await networkReady();reply(200,{available:true,detail:'Docker service and agent image ready'});}
+      catch{reply(200,{available:false,detail:'Docker, the isolated network or the agent image is not ready'});}return;
     }
     if(req.method==='POST'&&req.url==='/lifecycle/stop-owner'){
       let ownerId;
@@ -128,7 +128,7 @@ export function createBroker(options={}){
         try{return await journal.execute(action,()=>{effectStarted=true;return runExec(container,action);});}
         finally{activity.set(sandboxIdentity(action.ownerId,action.agentId).hash,{ownerId:action.ownerId,agentId:action.agentId,name:sandboxIdentity(action.ownerId,action.agentId).name,lastUsedAt:Date.now()});}
       });reply(200,result);
-    }catch(error){reply(503,{ok:false,uncertain:effectStarted,output:effectStarted?'执行回执保存失败，动作结果不明确，请先核对。':error.message?.includes('conflict')?'同一动作编号的参数发生变化，已拒绝执行。':'独立执行环境未就绪，本次未启动新的操作。'});}
+    }catch(error){reply(503,{ok:false,uncertain:effectStarted,output:effectStarted?'The execution receipt could not be saved. Verify the outcome before continuing.':error.message?.includes('conflict')?'The arguments for this action ID changed. Execution was rejected.':'Execution environment unavailable. No new action was started.'});}
   });
   let sweeping=false;
   server.once('listening',()=>{void executeSkill.sweepExpired().catch(()=>undefined);});

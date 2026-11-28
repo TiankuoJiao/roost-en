@@ -40,7 +40,7 @@ export default function CalendarView({
   async function save() {
     setError("");
     if (!dueAt || !Number.isFinite(new Date(dueAt).getTime())) {
-      setError("请选择有效时间。");
+      setError("Choose a valid date and time.");
       return;
     }
     setBusy(true);
@@ -84,9 +84,9 @@ export default function CalendarView({
     <div className="page-content">
       <div className="page-title">
         <div>
-          <span className="eyebrow">到时间就继续</span>
-          <h1>日程</h1>
-          <p>把提醒或定时工作交给助手，结果会回到对应会话。</p>
+          <span className="eyebrow">Scheduled work</span>
+          <h1>Calendar</h1>
+          <p>Schedule a reminder or a task. The agent will post the result in the chat you select.</p>
         </div>
         <button
           className="button primary"
@@ -94,15 +94,15 @@ export default function CalendarView({
           disabled={!rooms.length}
         >
           <Plus size={16} />
-          安排日程
+          Schedule a task
         </button>
       </div>
       <div className="toolbar">
         <div className="segmented">
           {[
-            ["scheduled", "已安排"],
-            ["completed", "已触发"],
-            ["all", "全部"],
+            ["scheduled", "Scheduled"],
+            ["completed", "Triggered"],
+            ["all", "All"],
           ].map(([value, label]) => (
             <button
               key={value}
@@ -113,7 +113,7 @@ export default function CalendarView({
             </button>
           ))}
         </div>
-        <span className="muted small">时间按当前设备时区显示</span>
+        <span className="muted small">Times are shown in your device’s time zone</span>
       </div>
       <InlineError error={!form ? error : ""} />
       {filtered.length ? (
@@ -128,8 +128,8 @@ export default function CalendarView({
                 <h3>{item.title}</h3>
                 <p>{item.description}</p>
                 <small>
-                  {agents.find((a) => a.id === item.agentId)?.name || "助手"} ·{" "}
-                  {rooms.find((r) => r.id === item.roomId)?.name || "会话"}
+                  {agents.find((a) => a.id === item.agentId)?.name || "Agent"} ·{" "}
+                  {rooms.find((r) => r.id === item.roomId)?.name || "Chat"}
                 </small>
               </div>
               {item.status === "scheduled" ? (
@@ -139,7 +139,7 @@ export default function CalendarView({
                   onClick={() => cancel(item.id)}
                 >
                   <X size={13} />
-                  取消
+                  Cancel
                 </button>
               ) : (
                 <span className="status-badge">
@@ -148,45 +148,45 @@ export default function CalendarView({
                   ) : (
                     <X size={13} />
                   )}{" "}
-                  {item.status === "completed" ? "已触发" : "已取消"}
+                  {item.status === "completed" ? "Triggered" : "Cancelled"}
                 </span>
               )}
             </article>
           ))}
         </div>
       ) : (
-        <EmptyState icon={<CalendarDays size={30} />} title="还没有这类日程">
-          可以在群里安排，也可以直接创建一个定时任务。
+        <EmptyState icon={<CalendarDays size={30} />} title="No scheduled tasks in this view">
+          Ask an agent to schedule a task in chat, or create one here.
         </EmptyState>
       )}
       {form && (
         <Modal
-          title="安排日程"
+          title="Schedule a task"
           onClose={() => {
             if (!busy) setForm(false);
           }}
         >
           <div className="form-stack">
             <label className="field-label">
-              标题
+              Title
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="例如：整理本周调研进展"
+                placeholder="For example, summarise this week’s research"
                 maxLength={160}
               />
             </label>
             <label className="field-label">
-              让助手做什么
+              What should the agent do?
               <textarea
                 rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="说明要完成的工作和交付要求。"
+                placeholder="Describe the task and the result you need."
               />
             </label>
             <label className="field-label">
-              执行时间
+              Run at
               <input
                 type="datetime-local"
                 value={dueAt}
@@ -194,7 +194,7 @@ export default function CalendarView({
               />
             </label>
             <label className="field-label">
-              结果发到
+              Send result to
               <select
                 value={roomId}
                 onChange={(e) => {
@@ -215,7 +215,7 @@ export default function CalendarView({
               </select>
             </label>
             <label className="field-label">
-              负责助手
+              Assigned agent
               <select
                 value={agentId}
                 onChange={(e) => setAgentId(e.target.value)}
@@ -245,7 +245,7 @@ export default function CalendarView({
               ) : (
                 <Clock3 size={16} />
               )}
-              保存日程
+              Save task
             </button>
           </div>
         </Modal>

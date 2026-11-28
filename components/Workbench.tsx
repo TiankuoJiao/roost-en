@@ -65,12 +65,12 @@ interface Bootstrap {
   metrics: { completedTasks: number; manualMinutesSaved: number | null };
 }
 const navigation: [View, string, typeof MessageSquare][] = [
-  ["chat", "会话", MessageSquare],
-  ["tasks", "任务", ListChecks],
-  ["memory", "记忆与技能", BookOpen],
-  ["files", "文件", FolderOpen],
-  ["calendar", "日程", CalendarDays],
-  ["evaluations", "评测", ClipboardCheck],
+  ["chat", "Chat", MessageSquare],
+  ["tasks", "Tasks", ListChecks],
+  ["memory", "Memory and skills", BookOpen],
+  ["files", "Files", FolderOpen],
+  ["calendar", "Calendar", CalendarDays],
+  ["evaluations", "Evaluations", ClipboardCheck],
 ];
 
 function Login({ onLogin }: { onLogin: () => Promise<void> }) {
@@ -107,12 +107,12 @@ function Login({ onLogin }: { onLogin: () => Promise<void> }) {
           </span>
           <span>Roost</span>
         </a>
-        <span className="eyebrow">个人助理空间</span>
-        <h1>欢迎回来</h1>
-        <p>你的会话、任务和助手，都在这里。</p>
+        <span className="eyebrow">Personal workspace</span>
+        <h1>Welcome back</h1>
+        <p>Sign in to access your chats, tasks and agents.</p>
         <form onSubmit={submit}>
           <label className="field-label" htmlFor="access-password">
-            访问口令
+            Access password
             <input
               id="access-password"
               type="password"
@@ -120,7 +120,7 @@ function Login({ onLogin }: { onLogin: () => Promise<void> }) {
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"
               autoFocus
-              placeholder="输入你的访问口令"
+              placeholder="Enter your workspace password"
             />
           </label>
           <InlineError error={error} />
@@ -134,10 +134,10 @@ function Login({ onLogin }: { onLogin: () => Promise<void> }) {
             ) : (
               <ShieldCheck size={17} />
             )}
-            进入工作空间
+            Open workspace
           </button>
         </form>
-        <small>登录后可继续查看和处理已经保存的任务。</small>
+        <small>Your saved tasks will be waiting for you.</small>
       </div>
     </main>
   );
@@ -254,7 +254,7 @@ export default function Workbench() {
     try {
       const result = await api<Room>("/api/rooms", {
         method: "POST",
-        body: { name: roomName.trim() || "新的会话", agentIds: roomMembers },
+        body: { name: roomName.trim() || "New chat", agentIds: roomMembers },
       });
       await refresh();
       selectRoom(result.id);
@@ -305,11 +305,11 @@ export default function Workbench() {
             <InlineError error={error} />
             <button className="button secondary" onClick={() => void refresh()}>
               <RefreshCw size={16} />
-              重新连接
+              Reconnect
             </button>
           </>
         ) : (
-          <Spinner label="正在打开你的工作空间" />
+          <Spinner label="Opening your workspace" />
         )}
       </main>
     );
@@ -318,7 +318,7 @@ export default function Workbench() {
       {sidebar && (
         <button
           className="sidebar-backdrop"
-          aria-label="关闭导航"
+          aria-label="Close navigation"
           onClick={() => setSidebar(false)}
         />
       )}
@@ -329,22 +329,22 @@ export default function Workbench() {
               <Leaf size={25} />
             </span>
             <span>
-              Roost<small>个人助理空间</small>
+              Roost<small>Personal workspace</small>
             </span>
           </button>
           <button
             className="icon-button mobile-only"
             onClick={() => setSidebar(false)}
-            aria-label="关闭导航"
+            aria-label="Close navigation"
           >
             <X size={20} />
           </button>
         </div>
         <button className="new-room-button" onClick={showNewRoom}>
           <Plus size={18} />
-          新建会话
+          New chat
         </button>
-        <nav aria-label="主要导航">
+        <nav aria-label="Main navigation">
           {navigation.map(([key, label, Icon]) => (
             <button
               className={`nav-item ${view === key ? "active" : ""}`}
@@ -360,7 +360,7 @@ export default function Workbench() {
           ))}
         </nav>
         <div className="sidebar-section-heading">
-          <span>我的会话</span>
+          <span>My chats</span>
           <span>{rooms.length}</span>
         </div>
         <div className="room-list">
@@ -382,7 +382,7 @@ export default function Workbench() {
                 </button>
                 <button
                   className="icon-button room-edit"
-                  aria-label={`管理会话 ${item.name}`}
+                  aria-label={`Manage chat ${item.name}`}
                   onClick={() => {
                     setEditingRoom(item);
                     setRoomName(item.name);
@@ -394,16 +394,16 @@ export default function Workbench() {
               </div>
             ))
           ) : (
-            <p className="sidebar-empty">新建一个会话，把助手拉进来。</p>
+            <p className="sidebar-empty">Create a chat and invite agents to join.</p>
           )}
         </div>
         <div className="sidebar-agent-section">
           <div className="sidebar-section-heading">
-            <span>我的助手</span>
+            <span>My agents</span>
             <button
               className="icon-button"
               onClick={() => setAgentDialog("manage")}
-              aria-label="管理助手"
+              aria-label="Manage agents"
             >
               <Settings2 size={14} />
             </button>
@@ -425,11 +425,11 @@ export default function Workbench() {
         </div>
         <footer className="sidebar-footer">
           <div className="usage-summary">
-            <span>已完成的日常任务</span>
+            <span>Completed workspace tasks</span>
             <strong>{data.metrics.completedTasks}</strong>
             {typeof data.metrics.manualMinutesSaved === "number" && (
               <small>
-                已记录节省 {Math.round(data.metrics.manualMinutesSaved)} 分钟
+                Estimated time saved {Math.round(data.metrics.manualMinutesSaved)} min
               </small>
             )}
           </div>
@@ -439,19 +439,19 @@ export default function Workbench() {
               onClick={() => navigate("settings")}
             >
               <Settings2 size={18} />
-              <span>设置</span>
+              <span>Settings</span>
             </button>
             <button
               className="icon-button"
               onClick={() => setHelp(true)}
-              aria-label="使用说明"
+              aria-label="Help"
             >
               <CircleHelp size={18} />
             </button>
             <button
               className="icon-button"
               onClick={() => void logout()}
-              aria-label="退出登录"
+              aria-label="Sign out"
             >
               <LogOut size={17} />
             </button>
@@ -463,7 +463,7 @@ export default function Workbench() {
           <button
             className="icon-button"
             onClick={() => setSidebar(true)}
-            aria-label="打开导航"
+            aria-label="Open navigation"
           >
             <Menu size={22} />
           </button>
@@ -474,7 +474,7 @@ export default function Workbench() {
           <button
             className="icon-button"
             onClick={showNewRoom}
-            aria-label="新建会话"
+            aria-label="New chat"
           >
             <Plus size={21} />
           </button>
@@ -482,7 +482,7 @@ export default function Workbench() {
         {error && (
           <div className="global-banner" role="status">
             <span>{error}</span>
-            <button onClick={() => void refresh()}>重新连接</button>
+            <button onClick={() => void refresh()}>Reconnect</button>
           </div>
         )}
         <main className={`main-content view-${view}`}>
@@ -543,23 +543,23 @@ export default function Workbench() {
       )}
       {newRoom && (
         <Modal
-          title="新建会话"
+          title="New chat"
           onClose={() => {
             if (!busy) setNewRoom(false);
           }}
         >
           <div className="form-stack">
             <label className="field-label">
-              会话名称
+              Chat name
               <input
                 value={roomName}
                 onChange={(e) => setRoomName(e.target.value)}
-                placeholder="例如：我的日常工作"
+                placeholder="For example, my weekly projects"
                 maxLength={100}
               />
             </label>
             <fieldset className="member-fieldset">
-              <legend>邀请助手</legend>
+              <legend>Invite agents</legend>
               {data.agents
                 .filter((a) => a.enabled)
                 .map((a) => (
@@ -594,21 +594,21 @@ export default function Workbench() {
               ) : (
                 <Plus size={16} />
               )}
-              创建会话
+              Create chat
             </button>
           </div>
         </Modal>
       )}
       {editingRoom && (
         <Modal
-          title="管理会话"
+          title="Manage chat"
           onClose={() => {
             if (!busy) setEditingRoom(null);
           }}
         >
           <div className="form-stack">
             <label className="field-label">
-              会话名称
+              Chat name
               <input
                 value={roomName}
                 onChange={(e) => setRoomName(e.target.value)}
@@ -621,11 +621,11 @@ export default function Workbench() {
               disabled={busy || !roomName.trim()}
               onClick={() => updateRoom()}
             >
-              保存名称
+              Save name
             </button>
             <div className="divider" />
             <p className="muted small">
-              归档后会话将从列表隐藏，已有记录仍保存在服务端。
+              Archiving hides this chat from the list. Its history stays on the server.
             </p>
             <button
               className="button secondary"
@@ -633,48 +633,47 @@ export default function Workbench() {
               onClick={() => updateRoom(true)}
             >
               <Archive size={16} />
-              归档会话
+              Archive chat
             </button>
           </div>
         </Modal>
       )}
       {help && (
-        <Modal title="在 Roost 开始工作" onClose={() => setHelp(false)}>
+        <Modal title="Getting started with Roost" onClose={() => setHelp(false)}>
           <div className="help-list">
             <div>
               <MessageSquare size={23} />
               <section>
-                <h3>从一句话开始</h3>
+                <h3>Start with a request</h3>
                 <p>
-                  新建会话，邀请需要的助手。用 @名字
-                  指定负责的角色，也可以直接描述目标。
+                  Create a chat and invite your agents. Mention an agent with @name or describe your goal.
                 </p>
               </section>
             </div>
             <div>
               <Bot size={23} />
               <section>
-                <h3>让助手分工</h3>
+                <h3>Delegate work</h3>
                 <p>
-                  助手可以把明确的交付物交给另一位群成员。任务面板会记录每次交接和工具操作。
+                  Agents can hand work to another chat member. The task panel records each handoff and tool action.
                 </p>
               </section>
             </div>
             <div>
               <ShieldCheck size={23} />
               <section>
-                <h3>重要操作由你决定</h3>
+                <h3>Approve actions</h3>
                 <p>
-                  涉及命令、删除或外部写入时，检查具体内容，再选择一次、本会话或永久授权。
+                  Review commands, deletions and external writes, then choose whether to approve once, for this chat or until revoked.
                 </p>
               </section>
             </div>
             <div>
               <ListChecks size={23} />
               <section>
-                <h3>稍后回来查看</h3>
+                <h3>Return later</h3>
                 <p>
-                  后台任务与页面连接分开保存。需要你处理时，任务会等待，并显示具体原因。
+                  Tasks run on the server. When one needs input, its status explains what to do next.
                 </p>
               </section>
             </div>

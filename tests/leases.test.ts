@@ -6,11 +6,11 @@ import { stamp,type Entity,type Store } from '../lib/types';
 let store:Store;
 beforeEach(async()=>{store=await createStore({dataDir:'memory://'});});
 afterEach(async()=>store.close());
-it('两个用户的同名队列租约独立，不能共用全局实体编号',async()=>{
+it('isolates identically named queue leases for two owners',async()=>{
   const result=await withLease(store,'u','outbox',async()=>withLease(store,'other','outbox',async()=>true));
   expect(result).toBe(true);
 });
-it('过期执行者的数据库视图不能更新接管后记录，旧释放不能释放新租约',async()=>{
+it('a stale database view cannot update records or release its replacement lease',async()=>{
   let first!:LeaseHandle,releaseFirst!:()=>void,releaseSecond!:()=>void;
   let firstReady!:()=>void,secondReady!:()=>void;
   const readyA=new Promise<void>(r=>{firstReady=r;}),readyB=new Promise<void>(r=>{secondReady=r;});
@@ -27,7 +27,7 @@ it('过期执行者的数据库视图不能更新接管后记录，旧释放不�
   expect((await store.get<Entity&{value:string}>('settings','result','u'))?.value).toBe('new');
   releaseSecond();await newRun;
 });
-it('租约只允许同一用户写入，释放后保留的视图不可再写',async()=>{
+it('restricts writes to the lease owner and prevents writes after release',async()=>{
   let view!:Store;
   await withLease(store,'u','job',async handle=>{
     view=handle.store;
@@ -36,7 +36,7 @@ it('租约只允许同一用户写入，释放后保留的视图不可再写',as
   });
   await expect(view.mutate('settings','own','u',old=>old)).rejects.toMatchObject({name:'LeaseLostError'});
 });
-it.skipIf(!process.env.ROOST_TEST_DATABASE_URL)('两个独立 PostgreSQL 连接执行租约接管时旧写入被拒绝',async()=>{
+it.skipIf(!process.env.ROOST_TEST_DATABASE_URL)('rejects stale writes across two PostgreSQL connections after takeover',async()=>{
   const a=await createStore({databaseUrl:process.env.ROOST_TEST_DATABASE_URL}),b=await createStore({databaseUrl:process.env.ROOST_TEST_DATABASE_URL});
   const owner='lease-test-'+randomUUID(),key=owner+'-job',resultId=owner+'-result';
   let releaseA!:()=>void,readyA!:()=>void,old!:LeaseHandle;

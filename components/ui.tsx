@@ -35,14 +35,14 @@ export function Avatar({
   );
 }
 export const taskLabels: Record<TaskStatus, string> = {
-  queued: "等待执行",
-  running: "正在执行",
-  waiting_approval: "等待你确认",
-  waiting_time: "等待计划时间",
-  completed: "已完成",
-  failed: "未完成",
-  cancelled: "已停止",
-  uncertain: "结果待核对",
+  queued: "Queued",
+  running: "Running",
+  waiting_approval: "Awaiting approval",
+  waiting_time: "Scheduled",
+  completed: "Completed",
+  failed: "Failed",
+  cancelled: "Stopped",
+  uncertain: "Needs review",
 };
 export const activeStatuses: TaskStatus[] = [
   "queued",
@@ -91,7 +91,7 @@ export function InlineError({ error }: { error: string }) {
     </p>
   ) : null;
 }
-export function Spinner({ label = "正在加载" }: { label?: string }) {
+export function Spinner({ label = "Loading" }: { label?: string }) {
   return (
     <div className="loading-inline" role="status">
       <Loader2 size={17} className="spin" />
@@ -165,7 +165,7 @@ export function Modal({
       >
         <header>
           <h2 id={label}>{title}</h2>
-          <button className="icon-button" aria-label="关闭" onClick={onClose}>
+          <button className="icon-button" aria-label="Close" onClick={onClose}>
             <X size={20} />
           </button>
         </header>

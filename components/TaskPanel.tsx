@@ -65,21 +65,21 @@ export function ApprovalCard({
           <ShieldCheck size={20} />
         </span>
         <div>
-          <strong>这一步需要你确认</strong>
+          <strong>Approval required</strong>
           <small>
-            {agent?.name || "助手"} · {approval.action.name}
+            {agent?.name || "Agent"} · {approval.action.name}
           </small>
         </div>
       </div>
       <p>{approval.reason}</p>
       <details open>
         <summary>
-          查看具体操作 <ChevronDown size={13} />
+          View action details <ChevronDown size={13} />
         </summary>
         <pre>{JSON.stringify(approval.action.args, null, 2)}</pre>
       </details>
       <label className="field-label" htmlFor={`scope-${approval.id}`}>
-        授权有效范围
+        Permission scope
       </label>
       <select
         id={`scope-${approval.id}`}
@@ -87,16 +87,16 @@ export function ApprovalCard({
         onChange={(e) => setScope(e.target.value as PermissionScope)}
         disabled={busy}
       >
-        <option value="once">仅这一次操作</option>
-        <option value="session">本会话内的相同操作</option>
-        <option value="permanent">永久保存此项授权</option>
+        <option value="once">Allow once</option>
+        <option value="session">Allow in this chat</option>
+        <option value="permanent">Allow until revoked</option>
       </select>
       <p className="muted small">
         {scope === "once"
-          ? "只允许当前展示的这一步。"
+          ? "Allow only this action."
           : scope === "session"
-            ? "仅在当前会话内，允许这位助手使用完全相同的工具和参数。"
-            : "允许这位助手再次使用完全相同的工具和参数，可在设置中撤销。"}
+            ? "Allow this agent to use the same tool and arguments in this chat."
+            : "Allow this agent to reuse the same tool and arguments. You can revoke this in Settings."}
       </p>
       <InlineError error={error} />
       <div className="approval-actions">
@@ -106,7 +106,7 @@ export function ApprovalCard({
           onClick={() => decide("deny")}
         >
           <X size={15} />
-          拒绝
+          Deny
         </button>
         <button
           className="button primary"
@@ -114,7 +114,7 @@ export function ApprovalCard({
           onClick={() => decide("approve")}
         >
           {busy ? <Loader2 className="spin" size={15} /> : <Check size={15} />}
-          允许执行
+          Approve
         </button>
       </div>
     </article>
@@ -197,7 +197,7 @@ export function TaskDetail({
     if (!manualMinutes.trim()) return;
     const minutes = Number(manualMinutes);
     if (!Number.isFinite(minutes) || minutes < 0 || minutes > 10080) {
-      setError("请填写 0 至 10080 之间的分钟数。");
+      setError("Enter a number of minutes from 0 to 10,080.");
       return;
     }
     setBusy(true);
@@ -220,7 +220,7 @@ export function TaskDetail({
       <div className="section-heading">
         <h3>
           <ListChecks size={18} />
-          任务进度
+          Task progress
         </h3>
         <StatusBadge status={current.status} />
       </div>
@@ -228,20 +228,20 @@ export function TaskDetail({
       <div className="task-meta">
         <span>{formatTime(current.createdAt)}</span>
         <span>
-          {current.turns} / {current.maxTurns} 轮
+          {current.turns} / {current.maxTurns} turns
         </span>
       </div>
       {agent && (
         <div className="current-agent">
           <Avatar agent={agent} small />
           <span>
-            当前由 <strong>{agent.name}</strong> 处理
+            Assigned to <strong>{agent.name}</strong>
           </span>
         </div>
       )}
       {current.wakeAt && (
         <p className="muted small">
-          <Clock3 size={14} /> 计划继续时间：{formatTime(current.wakeAt)}
+          <Clock3 size={14} /> Resumes at {formatTime(current.wakeAt)}
         </p>
       )}
       {approvals
@@ -259,14 +259,14 @@ export function TaskDetail({
         <div className="task-result">
           <h4>
             <FileCheck2 size={16} />
-            任务结果
+            Task result
           </h4>
           <div className="prose">{current.result}</div>
         </div>
       )}
       <div className="timeline">
         {!detail && !error ? (
-          <Spinner label="正在读取步骤" />
+          <Spinner label="Loading steps" />
         ) : events.length ? (
           events.map((event) => (
             <div className={`timeline-item ${event.type}`} key={event.id}>
@@ -281,12 +281,12 @@ export function TaskDetail({
                 <strong>{event.summary}</strong>
                 <small>
                   {agents.find((a) => a.id === event.agentId)?.name ||
-                    "任务服务"}{" "}
+                    "Task service"}{" "}
                   · {formatTime(event.createdAt)}
                 </small>
                 {Object.keys(event.data || {}).length > 0 && (
                   <details>
-                    <summary>步骤详情</summary>
+                    <summary>Step details</summary>
                     <pre>{JSON.stringify(event.data, null, 2)}</pre>
                   </details>
                 )}
@@ -294,16 +294,16 @@ export function TaskDetail({
             </div>
           ))
         ) : (
-          <p className="muted small">任务步骤会记录在这里。</p>
+          <p className="muted small">Task steps will appear here.</p>
         )}
       </div>
       <InlineError error={error} />
       {current.status === "completed" && !current.evaluation && (
         <div className="task-feedback">
           <label className="field-label">
-            这项任务手动完成通常需要几分钟
+            How many minutes would this task take you?
             <span className="muted small">
-              选填，用于记录你自己的时间收益。
+              Optional. Used to estimate your time savings.
             </span>
             <input
               type="number"
@@ -315,7 +315,7 @@ export function TaskDetail({
                 setManualMinutes(event.target.value);
                 setFeedbackSaved(false);
               }}
-              placeholder="不填写就不估算节省时间"
+              placeholder="Leave blank to skip the estimate"
             />
           </label>
           <button
@@ -324,7 +324,7 @@ export function TaskDetail({
             onClick={saveFeedback}
           >
             <Check size={14} />
-            {feedbackSaved ? "已保存" : "记录用时"}
+            {feedbackSaved ? "Saved" : "Save time estimate"}
           </button>
         </div>
       )}
@@ -336,7 +336,7 @@ export function TaskDetail({
             onClick={() => action("cancel")}
           >
             <Square size={13} />
-            停止后续步骤
+            Stop remaining steps
           </button>
         )}
         {current.status === "failed" && (
@@ -346,7 +346,7 @@ export function TaskDetail({
             onClick={() => action("retry")}
           >
             <RotateCw size={14} />
-            继续任务
+            Resume task
           </button>
         )}
         {current.status === "uncertain" && (
@@ -356,37 +356,37 @@ export function TaskDetail({
             onClick={() => setReconcile(true)}
           >
             <FileCheck2 size={14} />
-            填写核对结果
+            Record outcome
           </button>
         )}
       </div>
       {reconcile && (
         <Modal
-          title="核对操作结果"
+          title="Check the action outcome"
           onClose={() => {
             if (!busy) setReconcile(false);
           }}
         >
           <p className="muted">
-            请先查看实际文件或目标服务，再填写结果。系统会据此恢复任务。
+            Check the file or destination service, then record what happened so the task can resume.
           </p>
           <label className="field-label">
-            实际结果
+            Observed outcome
             <select
               value={performed}
               onChange={(e) => setPerformed(e.target.value)}
             >
-              <option value="yes">确认操作已经执行成功</option>
-              <option value="no">确认操作没有执行</option>
+              <option value="yes">The action succeeded</option>
+              <option value="no">The action did not run</option>
             </select>
           </label>
           <label className="field-label">
-            核对说明
+            Notes
             <textarea
               rows={4}
               value={result}
               onChange={(e) => setResult(e.target.value)}
-              placeholder="例如：已看到生成的报告，文件内容完整。"
+              placeholder="For example, I opened the generated report and checked the contents."
             />
           </label>
           <InlineError error={error} />
@@ -400,7 +400,7 @@ export function TaskDetail({
             ) : (
               <Check size={16} />
             )}
-            保存核对结果
+            Save outcome
           </button>
         </Modal>
       )}
@@ -435,20 +435,20 @@ export function TasksView({
     <div className="page-content">
       <div className="page-title">
         <div>
-          <span className="eyebrow">持续跟进</span>
-          <h1>任务</h1>
-          <p>查看正在进行的工作，以及每一步留下的记录。</p>
+          <span className="eyebrow">Activity</span>
+          <h1>Tasks</h1>
+          <p>Track ongoing work and inspect the steps each agent took.</p>
         </div>
         <select
-          aria-label="筛选任务"
+          aria-label="Filter tasks"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         >
-          <option value="all">全部任务</option>
-          <option value="active">进行中</option>
-          <option value="completed">已完成</option>
-          <option value="uncertain">结果待核对</option>
-          <option value="failed">未完成</option>
+          <option value="all">All tasks</option>
+          <option value="active">Active</option>
+          <option value="completed">Completed</option>
+          <option value="uncertain">Needs review</option>
+          <option value="failed">Failed</option>
         </select>
       </div>
       {filtered.length ? (
@@ -465,7 +465,7 @@ export function TasksView({
                   <small>{formatTime(t.createdAt)}</small>
                 </div>
                 <strong>{t.prompt}</strong>
-                {t.evaluation && <span className="muted small">评测任务</span>}
+                {t.evaluation && <span className="muted small">Evaluation tasks</span>}
               </button>
             ))}
           </div>
@@ -480,8 +480,8 @@ export function TasksView({
           )}
         </div>
       ) : (
-        <EmptyState icon={<ListChecks size={29} />} title="还没有这类任务">
-          在群里发出一个请求，助手会把进度和交付保存在这里。
+        <EmptyState icon={<ListChecks size={29} />} title="No tasks in this view">
+          Send a request in chat to see its progress and outputs here.
         </EmptyState>
       )}
     </div>

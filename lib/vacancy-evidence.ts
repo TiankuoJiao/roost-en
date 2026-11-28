@@ -13,7 +13,7 @@ const specificLocation=[[/伦敦|\bLondon\b/i,/\bLondon\b/i],[/剑桥|\bCambridg
 
 function attributedEmployer(title:string){
   const match=/^Job Application for .+ at (.+)$/i.exec(title)??/.+ @ (.+)$/.exec(title);
-  return match?.[1]?.trim()||'发布页未披露雇主名';
+  return match?.[1]?.trim()||'Employer not disclosed';
 }
 function direction(prompt:string){
   return {full:/全栈|full[ -]?stack/i.test(prompt),agents:/智能体|AI[ -]?Agent|agentic|人工智能代理/i.test(prompt),junior:junior.test(prompt),

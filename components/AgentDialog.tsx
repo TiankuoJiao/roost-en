@@ -6,21 +6,21 @@ import { api, errorMessage } from "./api";
 import { Avatar, InlineError, Modal } from "./ui";
 
 const toolOptions = [
-  ["file.list", "列出文件"],
-  ["file.read", "读取文件"],
-  ["file.write", "写入文件"],
-  ["file.delete", "删除文件"],
-  ["shell.exec", "运行命令"],
-  ["browser.open", "打开网页"],
-  ["browser.snapshot", "读取网页"],
-  ["browser.click", "点击网页"],
-  ["browser.type", "网页输入"],
-  ["browser.screenshot", "网页截图"],
-  ["memory.search", "检索记忆"],
-  ["memory.save", "保存记忆"],
-  ["calendar.list", "读取日程"],
-  ["calendar.create", "创建日程"],
-  ["skill.run", "运行技能"],
+  ["file.list", "List files"],
+  ["file.read", "Read files"],
+  ["file.write", "Write files"],
+  ["file.delete", "Delete files"],
+  ["shell.exec", "Run commands"],
+  ["browser.open", "Open web pages"],
+  ["browser.snapshot", "Read web pages"],
+  ["browser.click", "Click on a page"],
+  ["browser.type", "Type on a page"],
+  ["browser.screenshot", "Capture a screenshot"],
+  ["memory.search", "Search memories"],
+  ["memory.save", "Save memories"],
+  ["calendar.list", "Read calendar"],
+  ["calendar.create", "Schedule tasks"],
+  ["skill.run", "Run skills"],
 ];
 export default function AgentDialog({
   agents,
@@ -107,11 +107,11 @@ export default function AgentDialog({
       title={
         editing
           ? editing === "new"
-            ? "创建助手"
-            : `编辑 ${editing.name}`
+            ? "Create agent"
+            : `Edit ${editing.name}`
           : room
-            ? "会话里的助手"
-            : "管理助手"
+            ? "Chat members"
+            : "Manage agents"
       }
       onClose={() => {
         if (!busy) onClose();
@@ -122,45 +122,45 @@ export default function AgentDialog({
         <div className="form-stack">
           <div className="form-columns">
             <label className="field-label">
-              名字
+              Name
               <input
                 maxLength={40}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="群里可以用 @名字 找到它"
+                placeholder="Mention this agent with @name"
               />
             </label>
             <label className="field-label">
-              职责
+              Role
               <input
                 maxLength={100}
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                placeholder="例如：资料调研与来源核对"
+                placeholder="For example, research and source verification"
               />
             </label>
           </div>
           <label className="field-label">
-            工作说明
+            Instructions
             <textarea
               rows={5}
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
-              placeholder="它擅长什么、如何交付，以及需要遵守的偏好。"
+              placeholder="Describe what the agent should do, how to deliver its work and which preferences to follow."
             />
           </label>
           <label className="field-label">
-            识别颜色
+            Avatar colour
             <select value={color} onChange={(e) => setColor(e.target.value)}>
-              <option value="sage">鼠尾草绿</option>
-              <option value="lavender">浅紫</option>
-              <option value="apricot">杏色</option>
-              <option value="blue">浅蓝</option>
-              <option value="rose">浅玫瑰</option>
+              <option value="sage">Sage</option>
+              <option value="lavender">Lavender</option>
+              <option value="apricot">Apricot</option>
+              <option value="blue">Sky blue</option>
+              <option value="rose">Rose</option>
             </select>
           </label>
           <fieldset className="tools-fieldset">
-            <legend>可使用的工具</legend>
+            <legend>Available tools</legend>
             <div className="tool-options">
               {toolOptions.map(([id, label]) => (
                 <label key={id}>
@@ -180,7 +180,7 @@ export default function AgentDialog({
               ))}
             </div>
             <p className="muted small">
-              开放工具不等于预先批准所有操作。命令执行、删除和外部写入仍会检查授权。
+              Commands, deletions and external writes still require permission.
             </p>
           </fieldset>
           <InlineError error={error} />
@@ -190,7 +190,7 @@ export default function AgentDialog({
               disabled={busy}
               onClick={() => setEditing(null)}
             >
-              返回
+              Back
             </button>
             <button
               className="button primary"
@@ -204,7 +204,7 @@ export default function AgentDialog({
               ) : (
                 <Check size={16} />
               )}
-              保存助手
+              Save agent
             </button>
           </div>
         </div>
@@ -212,15 +212,15 @@ export default function AgentDialog({
         <>
           <p className="muted">
             {room
-              ? "选择要加入这个会话的助手。发送时用 @名字 指定负责的角色。"
-              : "为不同工作设置职责和工具；每位助手有独立的工作空间。"}
+              ? "Choose agents to invite. Mention an agent with @name to give it a task."
+              : "Give each agent a role and a set of tools. Each has its own workspace."}
           </p>
           <div className="agent-dialog-list">
             {agents.map((agent) => (
               <div className="agent-dialog-row" key={agent.id}>
                 {room ? (
                   <input
-                    aria-label={`邀请 ${agent.name}`}
+                    aria-label={`Invite ${agent.name}`}
                     type="checkbox"
                     checked={members.includes(agent.id)}
                     disabled={!agent.enabled || busy}
@@ -237,13 +237,13 @@ export default function AgentDialog({
                 <div className="agent-info">
                   <strong>
                     {agent.name}
-                    {!agent.enabled && <small>已停用</small>}
+                    {!agent.enabled && <small>Disabled</small>}
                   </strong>
                   <span>{agent.role}</span>
                 </div>
                 <button
                   className="icon-button"
-                  aria-label={`编辑 ${agent.name}`}
+                  aria-label={`Edit ${agent.name}`}
                   onClick={() => edit(agent)}
                   disabled={busy}
                 >
@@ -255,7 +255,7 @@ export default function AgentDialog({
                     disabled={busy}
                     onClick={() => toggleAgent(agent)}
                   >
-                    {agent.enabled ? "停用" : "启用"}
+                    {agent.enabled ? "Disable" : "Enable"}
                   </button>
                 )}
               </div>
@@ -265,7 +265,7 @@ export default function AgentDialog({
           <div className="form-actions">
             <button className="button secondary" onClick={() => edit("new")}>
               <Plus size={16} />
-              创建助手
+              Create agent
             </button>
             {room && (
               <button
@@ -278,7 +278,7 @@ export default function AgentDialog({
                 ) : (
                   <Users size={16} />
                 )}
-                保存成员
+                Save members
               </button>
             )}
           </div>

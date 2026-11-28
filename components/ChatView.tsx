@@ -147,7 +147,7 @@ export default function ChatView({
       savePending(roomId, request);
     } catch {
       setError(
-        "浏览器无法保存发送记录。请允许网站存储后重试，以免重复创建任务。",
+        "Your browser could not save this request. Allow site storage and try again so the task can be recovered safely.",
       );
       return;
     }
@@ -203,15 +203,15 @@ export default function ChatView({
       <div className="chat-no-room">
         <EmptyState
           icon={<MessageSquare size={34} />}
-          title="把助手们聚在一起"
+          title="Start a chat with your agents"
           action={
             <button className="button primary" onClick={onCreateRoom}>
               <Plus size={16} />
-              新建会话
+              New chat
             </button>
           }
         >
-          日程、文件和调研，都可以从一句话开始。
+          Ask for help with research, files or your calendar.
         </EmptyState>
       </div>
     );
@@ -223,7 +223,7 @@ export default function ChatView({
             <h1>{room.name}</h1>
             <p>
               <span className="health-dot on" />
-              {members.filter((a) => a.enabled).length} 位助手 · 一起把事情做完
+              Agents in this chat · {members.filter((a) => a.enabled).length}
             </p>
           </div>
           <div className="button-row">
@@ -232,7 +232,7 @@ export default function ChatView({
               onClick={onInvite}
             >
               <Users size={16} />
-              <span>会话成员</span>
+              <span>Chat members</span>
             </button>
             {task && (
               <button
@@ -240,7 +240,7 @@ export default function ChatView({
                 onClick={() => setShowProgress(true)}
               >
                 <ListChecks size={16} />
-                <span>任务进度</span>
+                <span>Task progress</span>
               </button>
             )}
           </div>
@@ -263,7 +263,7 @@ export default function ChatView({
           <button
             className="add-member"
             onClick={onInvite}
-            aria-label="添加会话成员"
+            aria-label="Add chat members"
           >
             <Plus size={18} />
           </button>
@@ -271,7 +271,7 @@ export default function ChatView({
         {connectionError && (
           <div className="connection-banner" role="status">
             {connectionError}
-            <button onClick={() => void loadMessages(room.id)}>重新连接</button>
+            <button onClick={() => void loadMessages(room.id)}>Reconnect</button>
           </div>
         )}
         <div
@@ -288,7 +288,7 @@ export default function ChatView({
           }}
         >
           {loading ? (
-            <Spinner label="正在读取会话" />
+            <Spinner label="Loading chat" />
           ) : messages.length ? (
             <div className="messages">
               {messages.map((message) => {
@@ -304,9 +304,9 @@ export default function ChatView({
                       <div className="message-meta">
                         <strong>
                           {message.role === "user"
-                            ? "我"
+                            ? "You"
                             : agent?.name ||
-                              (message.role === "system" ? "任务服务" : "助手")}
+                              (message.role === "system" ? "Task service" : "Agent")}
                         </strong>
                         <time dateTime={message.createdAt}>
                           {formatTime(message.createdAt)}
@@ -324,7 +324,7 @@ export default function ChatView({
                           }}
                         >
                           <StatusBadge status={related.status} />
-                          <span>查看进度</span>
+                          <span>View progress</span>
                         </button>
                       )}
                     </div>
@@ -337,25 +337,25 @@ export default function ChatView({
               <span className="welcome-mark">
                 <span />
               </span>
-              <span className="eyebrow">留一点时间给自己</span>
-              <h2>这次，我们一起做什么？</h2>
-              <p>说说你的目标。助手会分工、执行，把进度和结果留在群里。</p>
+              <span className="eyebrow">Your agents</span>
+              <h2>What would you like to work on?</h2>
+              <p>Describe your goal. Your agents can divide the work and share progress and results here.</p>
               <div className="starter-grid">
                 {[
                   {
                     icon: Search,
-                    title: "整理一份调研",
-                    text: "帮我调研一个主题，列出关键结论和来源。",
+                    title: "Research a topic",
+                    text: "Research how heat pumps work and cite two reliable sources.",
                   },
                   {
                     icon: FileText,
-                    title: "处理一份文件",
-                    text: "帮我看看工作空间里的文件，整理内容和重点。",
+                    title: "Organise files",
+                    text: "Review the files in my workspace and summarise their main points.",
                   },
                   {
                     icon: CalendarDays,
-                    title: "安排接下来的事",
-                    text: "帮我整理接下来一周要做的事情。",
+                    title: "Plan the week",
+                    text: "Help me organise my tasks for the coming week.",
                   },
                 ].map((starter) => (
                   <button
@@ -377,11 +377,11 @@ export default function ChatView({
         {!atBottom && (
           <button
             className="scroll-bottom"
-            aria-label="查看最新消息"
+            aria-label="Jump to the latest message"
             onClick={scrollBottom}
           >
             <ArrowDown size={17} />
-            最新消息
+            Latest messages
           </button>
         )}
         <div className="composer-area">
@@ -395,19 +395,15 @@ export default function ChatView({
             >
               <StatusBadge status={task.status} />
               <span>
-                {task.stack.at(-1)
-                  ? agents.find((a) => a.id === task.stack.at(-1)?.agentId)
-                      ?.name
-                  : "助手"}
-                正在跟进这件事
+                Assigned to {agents.find((a) => a.id === task.stack.at(-1)?.agentId)?.name || "agent"}
               </span>
               <ListChecks size={15} />
             </button>
           )}
           {pending && !sending && (
             <div className="pending-banner">
-              <span>上次发送已保留，将沿用同一任务编号确认。</span>
-              <button onClick={() => void send(true)}>重新确认</button>
+              <span>Your last request was saved. Retrying uses the same task ID.</span>
+              <button onClick={() => void send(true)}>Check again</button>
             </div>
           )}
           <InlineError error={error} />
@@ -428,21 +424,21 @@ export default function ChatView({
                 }
               }}
               rows={3}
-              placeholder="说说要做什么，或 @ 一位助手…"
-              aria-label="发送给助手的消息"
+              placeholder="Describe a task or mention an agent with @…"
+              aria-label="Message your agents"
             />
             <div className="composer-tools">
               <div className="mention-container">
                 <button
                   className={`icon-button ${showMentions ? "selected" : ""}`}
                   onClick={() => setShowMentions(!showMentions)}
-                  aria-label="选择负责的助手"
+                  aria-label="Choose an agent"
                   aria-expanded={showMentions}
                   disabled={Boolean(pending)}
                 >
                   <AtSign size={19} />
                 </button>
-                <span className="muted small desktop-only">@ 指定助手</span>
+                <span className="muted small desktop-only">Mention an agent</span>
                 {showMentions && (
                   <div className="mention-menu">
                     {members
@@ -461,7 +457,7 @@ export default function ChatView({
               </div>
               <button
                 className="send-button"
-                aria-label={pending ? "重试发送" : "发送消息"}
+                aria-label={pending ? "Retry send" : "Send message"}
                 disabled={
                   sending || !draft.trim() || !members.some((a) => a.enabled)
                 }
@@ -476,9 +472,9 @@ export default function ChatView({
             </div>
           </div>
           <div className="composer-footer">
-            <span>任务在服务端持续处理，关掉页面后可回来查看。</span>
+            <span>You can close this page and return to the task later.</span>
             <span className="desktop-only">
-              Enter 发送 · Shift + Enter 换行
+              Enter to send · Shift + Enter for a new line
             </span>
           </div>
         </div>
@@ -496,7 +492,7 @@ export default function ChatView({
         </aside>
       )}
       {showProgress && task && (
-        <Modal title="任务进度" onClose={() => setShowProgress(false)} wide>
+        <Modal title="Task progress" onClose={() => setShowProgress(false)} wide>
           <TaskDetail
             task={task}
             agents={agents}

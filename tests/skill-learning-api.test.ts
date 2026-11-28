@@ -25,17 +25,17 @@ async function call(method: "GET" | "POST" | "PATCH", path: string, input?: unkn
 }
 async function learnedMemory(id: string, ownerId = owner): Promise<Memory> {
   const memory: Memory = {
-    ...stamp(ownerId, `learned-skill-${id}`), kind: "procedural", content: "汇总输入数值",
+    ...stamp(ownerId, `learned-skill-${id}`), kind: "procedural", content: "Sum the input numbers",
     sourceIds: [`task-${id}`], importance: 0.8, accessCount: 0, archived: false, day: "2026-11-19",
     skill: {
-      name: id, description: "汇总输入数值", language: "javascript",
+      name: id, description: "Sum the input numbers", language: "javascript",
       script: "return { total: input.values.reduce((sum, value) => sum + value, 0) };", approved: true,
     },
   };
   const contract = {
     script: memory.skill!.script,
-    parameters: [{ name: "values", type: "array" as const, description: "待汇总数值", required: true }],
-    inputDescription: "一组数值", outputDescription: "数值总和",
+    parameters: [{ name: "values", type: "array" as const, description: "Numbers to add", required: true }],
+    inputDescription: "A set of numbers", outputDescription: "Sum of the numbers",
   };
   return mocks.store!.put<Memory>("memory", {
     ...memory,
@@ -76,9 +76,9 @@ describe("automatic Skill learning API", () => {
   it("returns only the current owner's learning progress and real checks without raw source or code", async () => {
     const learning: SkillLearning = {
       ...stamp(owner, "learning-visible"), taskId: "source-task", agentId: "agent-one",
-      state: "rejected", reason: "边界输入的结果不一致",
-      source: { taskId: "source-task", agentId: "agent-one", prompt: "汇总本月数据", result: "PRIVATE_RESULT", actions: [] },
-      checks: [{ name: "空列表", kind: "heldout", passed: false, inputHash: "a", expectedHash: "b", actualHash: "c", checkedAt: "2026-11-19T12:00:00Z" }],
+      state: "rejected", reason: "An edge case returned a different result",
+      source: { taskId: "source-task", agentId: "agent-one", prompt: "Summarise this month's figures", result: "PRIVATE_RESULT", actions: [] },
+      checks: [{ name: "Empty list", kind: "heldout", passed: false, inputHash: "a", expectedHash: "b", actualHash: "c", checkedAt: "2026-11-19T12:00:00Z" }],
     };
     await mocks.store!.put("skill_learning", learning);
     await mocks.store!.put("skill_learning", { ...learning, ...stamp("someone-else", "learning-private"), reason: "PRIVATE_OWNER" });
@@ -88,7 +88,7 @@ describe("automatic Skill learning API", () => {
     const rows = await response.json();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: learning.id, taskId: "source-task", state: "rejected", reason: learning.reason, checks: learning.checks });
-    expect(rows[0].sourceTaskTitle).toBe("汇总本月数据");
+    expect(rows[0].sourceTaskTitle).toBe("Summarise this month's figures");
     expect(rows[0].source).toBeUndefined();
     expect(rows[0].proposal).toBeUndefined();
     expect(JSON.stringify(rows)).not.toContain("PRIVATE_");
@@ -133,12 +133,12 @@ describe("automatic Skill learning API", () => {
   it("invalidates automatic validation when a contract is edited", async () => {
     const memory = await learnedMemory("edit-contract");
     const response = await call("PATCH", `memories/${memory.id}`, {
-      inputDescription: "一组非负数值", expectedUpdatedAt: memory.updatedAt,
+      inputDescription: "Non-negative numbers", expectedUpdatedAt: memory.updatedAt,
     });
     expect(response.status).toBe(200);
     const edited = await response.json();
     expect(edited.skill.approved).toBe(false);
-    expect(edited.skill.inputDescription).toBe("一组非负数值");
+    expect(edited.skill.inputDescription).toBe("Non-negative numbers");
     expect((await call("PATCH", `memories/${memory.id}`, { approved: true, expectedUpdatedAt: edited.updatedAt })).status).toBe(409);
   });
 

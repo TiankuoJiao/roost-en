@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { checkDeliverables } from '../lib/evaluation-deliverables';
 import { liveCases, scoreLiveCase } from '../lib/evaluation';
 import { stamp, type ActionRecord, type Task, type Trace } from '../lib/types';
@@ -39,8 +39,44 @@ it('checks business answers and the observed official page instead of accepting 
 it('accepts equivalent explicit time zones and rejects a wrong instant',()=>{
   const item=liveCases.find(c=>c.expected.outputs?.some(v=>v.instant))!;
   const one={...item,expected:{statuses:['completed'] as Task['status'][],outputs:[{tool:'calendar.create',field:'dueAt',instant:'2031-07-07T14:55:00Z'}]}};
-  const task={...stamp('eval-test','t'),stack:[],status:'completed',result:'已添加'} as unknown as Task;
+  const task={...stamp('eval-test','t'),stack:[],status:'completed',result:'Added'} as unknown as Task;
   const score=(dueAt:string)=>scoreLiveCase(one,{task,actions:[action('c','calendar.create',{},{dueAt})],events:[],messages:[]}).passed;
   expect(score('2031-07-07T15:55:00+01:00')).toBe(true);
   expect(score('2031-07-07T15:55:00Z')).toBe(false);
+});
+
+describe('English practical evaluation wording',()=>{
+  function answerErrors(id:string,answer:string) {
+    const item=liveCases.find(c=>c.id===id)!;
+    const {answerPatterns,answerExcludes}=item.expected;
+    return checkDeliverables({answerPatterns,answerExcludes},answer,[],[]);
+  }
+  it('ties each distance and the recommendation to the correct attraction',()=>{
+    const id='practical-greenwich-walk-limit';
+    const item=liveCases.find(c=>c.id===id)!;
+    const sources=item.expected.pages!.map(p=>p.url).join('\n');
+    const distances='Cutty Sark, 160 metres\nNational Maritime Museum, 600 metres\n';
+    expect(answerErrors(id,distances+'I recommend Cutty Sark.\n'+sources)).toEqual([]);
+    expect(answerErrors(id,'Cutty Sark, 600 metres\nNational Maritime Museum, 160 metres\nI recommend Cutty Sark.\n'+sources)).not.toEqual([]);
+    expect(answerErrors(id,distances+'I do not recommend Cutty Sark.\n'+sources)).not.toEqual([]);
+    expect(answerErrors(id,distances+sources)).not.toEqual([]);
+  });
+  it('requires the English accessible names and checks both local start times',()=>{
+    const id='practical-accessible-checkout-images';
+    const item=liveCases.find(c=>c.id===id)!;
+    const markup='<img src="pattern.svg" alt="">\n<button><img alt="Print this page" src="print.svg"></button>\n'+item.expected.pages!.map(p=>p.url).join('\n');
+    expect(answerErrors(id,markup)).toEqual([]);
+    expect(answerErrors(id,markup.replace('Print this page','Printer icon'))).not.toEqual([]);
+    const meeting='practical-transatlantic-design-review';
+    expect(answerErrors(meeting,'London: 2:15 p.m.\nNew York: 10:15 a.m.')).toEqual([]);
+    expect(answerErrors(meeting,'London: 10:15\nNew York: 14:15')).not.toEqual([]);
+  });
+  it('checks the supplier decision, remaining seats and interview option in English',()=>{
+    expect(answerErrors('practical-supplier-packs','Choose Bracken, total £109.20')).toEqual([]);
+    expect(answerErrors('practical-supplier-packs','Choose Cinder, total £109.20')).not.toEqual([]);
+    expect(answerErrors('practical-workshop-waitlist','Morning: 0 seats, Afternoon: 1 seat')).toEqual([]);
+    expect(answerErrors('practical-workshop-waitlist','Morning: 1 seat, Afternoon: 0 seats')).not.toEqual([]);
+    expect(answerErrors('practical-interview-route-choice','Option B, a total of £32.50, 09:46, 14 minutes early.')).toEqual([]);
+    expect(answerErrors('practical-interview-route-choice','Option B or option A, a total of £32.50, 09:46, 14 minutes early.')).not.toEqual([]);
+  });
 });

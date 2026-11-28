@@ -3,26 +3,26 @@ import type { Memory,Store } from './types';
 import { digest } from './permissions';
 
 export function validateSkillInput(parameters:SkillParameter[],input:unknown):Record<string,unknown>{
-  if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('技能输入必须是 JSON 对象');
-  if(JSON.stringify(input).length>64000)throw new Error('技能输入超过 64 KB');
+  if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('Skill input must be a JSON object');
+  if(JSON.stringify(input).length>64000)throw new Error('Skill input exceeds 64 KB');
   const value=input as Record<string,unknown>;
-  if(Object.keys(value).some(key=>!parameters.some(p=>p.name===key)))throw new Error('技能输入含未声明参数');
+  if(Object.keys(value).some(key=>!parameters.some(p=>p.name===key)))throw new Error('Skill input contains an undeclared parameter');
   for(const p of parameters){
-    if(!Object.hasOwn(value,p.name)){if(p.required)throw new Error('缺少技能参数：'+p.name);continue;}
+    if(!Object.hasOwn(value,p.name)){if(p.required)throw new Error('Missing skill parameter: '+p.name);continue;}
     const item=value[p.name];
     const valid=p.type==='array'?Array.isArray(item):p.type==='object'?item!==null&&typeof item==='object'&&!Array.isArray(item):p.type==='number'?typeof item==='number'&&Number.isFinite(item):typeof item===p.type;
-    if(!valid)throw new Error('技能参数类型错误：'+p.name);
+    if(!valid)throw new Error('Incorrect skill parameter type: '+p.name);
   }
   return value;
 }
 export function learningCases(job:SkillLearning){
-  const proposal=job.proposal;if(!proposal||!job.review?.accepted)throw new Error('缺少已通过的独立复核');
-  if(skillVersionHash(proposal)!==job.versionHash)throw new Error('候选版本变化');
+  const proposal=job.proposal;if(!proposal||!job.review?.accepted)throw new Error('Independent review has not passed');
+  if(skillVersionHash(proposal)!==job.versionHash)throw new Error('The candidate version has changed');
   const parse=(item:{name:string;inputJson:string;expectedJson:string})=>({name:item.name,input:validateSkillInput(proposal.parameters,JSON.parse(item.inputJson)),expected:JSON.parse(item.expectedJson)});
   const examples=proposal.tests.map(parse),seen=new Set(examples.map(c=>digest(c.input)));
-  if(examples.length<2||seen.size!==examples.length)throw new Error('原任务样本不足或重复');
+  if(examples.length<2||seen.size!==examples.length)throw new Error('The source examples are missing or duplicated');
   const heldout=job.review.tests.map(parse).filter(c=>{const hash=digest(c.input);if(seen.has(hash))return false;seen.add(hash);return true;});
-  if(heldout.length<2)throw new Error('独立验证需要至少两组未见过且互不重复的新输入');
+  if(heldout.length<2)throw new Error('Independent validation requires at least two distinct, previously unseen inputs');
   const cases:{name:string;input:Record<string,unknown>;expected:unknown;kind:'example'|'heldout'|'repeat'}[]=[...examples.map(c=>({...c,kind:'example' as const})),...heldout.map(c=>({...c,kind:'heldout' as const})),{...heldout[0],kind:'repeat'}];
   return cases;
 }

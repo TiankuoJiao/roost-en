@@ -19,7 +19,7 @@ try{
   assert.equal((await call('files','file.write',args,id)).ok,true,'Real container file write failed');
   assert.equal((await call('files','file.read',{path:'smoke.txt'})).output.content,'first');checks.push('real-container-file-read-write');
   assert.equal((await call('research','file.read',{path:'smoke.txt'})).ok,false,'Agent workspaces are not isolated');checks.push('cross-agent-workspace-isolation');
-  const multilingual='多角色协作🌿'.repeat(12000);
+  const multilingual='Teamwork🌿'.repeat(12000);
   assert.equal((await call('files','file.write',{path:'unicode.txt',content:multilingual})).ok,true);
   assert((await call('files','file.read',{path:'unicode.txt'})).output.content===multilingual,'UTF-8 was corrupted across transport chunks');checks.push('large-unicode-roundtrip');
   const shell=await call('files','shell.exec',{command:'printf second > smoke.txt; node -e "process.stdout.write(String(Object.keys(process.env).some(k=>/API_KEY|SANDBOX_TOKEN/.test(k))))"'});

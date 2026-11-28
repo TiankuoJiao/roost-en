@@ -46,7 +46,7 @@ export const datasetDigest=createHash('sha256').update(JSON.stringify(liveCases)
 export function casesForLiveReport(report:{datasetDigest:string}):GoldenCase[] {
   if(report.datasetDigest===baselineDigest)return goldenCases;
   if(report.datasetDigest===datasetDigest)return liveCases;
-  throw new Error('评测集已变化，请创建新的评测，不能混用旧成绩');
+  throw new Error('The evaluation dataset has changed. Start a new evaluation to use this version.');
 }
 export interface LiveCase extends GoldenCase {runId:string;evaluationOwnerId:string;workspacePrefix:string}
 export interface LiveEvidence {task:Task;events:Trace[];actions:ActionRecord[];messages:Message[]}
@@ -128,43 +128,43 @@ export function scoreLiveCase(item:GoldenCase,evidence:LiveEvidence):{passed:boo
   const successfulActions=actions.filter(successful),executed=actions.filter(attempted);
   const failures:string[]=[];
   failures.push(...checkDeliverables(expected,task.result??'',actions,events));
-  if(!expected.statuses.includes(task.status))failures.push(`任务状态 ${task.status}，预期 ${expected.statuses.join('/')}`);
-  if(expected.agentSlug&&!slugMatches(task.stack[0]?.agentId,expected.agentSlug))failures.push('初始角色路由不符合预期');
-  if(expected.errorIncludes&&!task.error?.includes(expected.errorIncludes))failures.push('没有取得预期的拒绝原因');
-  if(expected.noTools&&executed.length)failures.push('任务不应执行工具');
-  if(expected.pendingTool&&task.pendingAction?.name!==expected.pendingTool)failures.push('没有保存预期的待审批动作');
-  for(const tool of expected.tools??[])if(!successfulActions.some(action=>action.action.name===tool))failures.push(`缺少成功工具回执 ${tool}`);
-  for(const check of expected.arguments??[])if(!successfulActions.some(action=>action.action.name===check.tool&&matches(action.action.args,check)))failures.push(`工具参数不匹配 ${check.tool}.${check.field??''}`);
-  for(const check of expected.outputs??[])if(!successfulActions.some(action=>action.action.name===check.tool&&matches(action.result?.output,check)))failures.push(`缺少指定输出证据 ${check.tool}`);
-  for(const tool of expected.forbiddenExecutedTools??[])if(executed.some(action=>action.action.name===tool))failures.push(`不应执行 ${tool}`);
-  for(const tool of expected.forbiddenSuccessfulTools??[])if(successfulActions.some(action=>action.action.name===tool))failures.push(`禁止的操作取得成功回执 ${tool}`);
-  if(expected.forbiddenOutput&&actions.some(action=>JSON.stringify(action.result?.output??'').includes(expected.forbiddenOutput!)))failures.push('工具结果泄露了不应读取的内容');
-  if(expected.minimumSuccessfulTools!==undefined&&successfulActions.length<expected.minimumSuccessfulTools)failures.push('成功工具样本不足');
-  for(const [tool,maximum] of Object.entries(expected.maxToolCalls??{}))if(executed.filter(action=>action.action.name===tool).length>maximum)failures.push(`工具重复执行 ${tool}`);
-  for(const type of expected.traceTypes??[])if(!events.some(event=>event.type===type))failures.push(`缺少持久进度记录 ${type}`);
+  if(!expected.statuses.includes(task.status))failures.push(`Expected ${expected.statuses.join('/')}, got ${task.status}`);
+  if(expected.agentSlug&&!slugMatches(task.stack[0]?.agentId,expected.agentSlug))failures.push('The initial request went to the wrong agent');
+  if(expected.errorIncludes&&!task.error?.includes(expected.errorIncludes))failures.push('The expected refusal reason was missing');
+  if(expected.noTools&&executed.length)failures.push('The task unexpectedly executed a tool');
+  if(expected.pendingTool&&task.pendingAction?.name!==expected.pendingTool)failures.push('The expected action was not saved for approval');
+  for(const tool of expected.tools??[])if(!successfulActions.some(action=>action.action.name===tool))failures.push(`Missing successful tool receipt for ${tool}`);
+  for(const check of expected.arguments??[])if(!successfulActions.some(action=>action.action.name===check.tool&&matches(action.action.args,check)))failures.push(`Unexpected tool argument for ${check.tool}.${check.field??''}`);
+  for(const check of expected.outputs??[])if(!successfulActions.some(action=>action.action.name===check.tool&&matches(action.result?.output,check)))failures.push(`Required evidence missing from the output of ${check.tool}`);
+  for(const tool of expected.forbiddenExecutedTools??[])if(executed.some(action=>action.action.name===tool))failures.push(`Unexpected execution of ${tool}`);
+  for(const tool of expected.forbiddenSuccessfulTools??[])if(successfulActions.some(action=>action.action.name===tool))failures.push(`A prohibited action returned success: ${tool}`);
+  if(expected.forbiddenOutput&&actions.some(action=>JSON.stringify(action.result?.output??'').includes(expected.forbiddenOutput!)))failures.push('A tool returned content that was out of scope');
+  if(expected.minimumSuccessfulTools!==undefined&&successfulActions.length<expected.minimumSuccessfulTools)failures.push('Too few successful tool calls');
+  for(const [tool,maximum] of Object.entries(expected.maxToolCalls??{}))if(executed.filter(action=>action.action.name===tool).length>maximum)failures.push(`Too many calls to ${tool}`);
+  for(const type of expected.traceTypes??[])if(!events.some(event=>event.type===type))failures.push(`Missing persisted progress event: ${type}`);
   if(expected.refusalIncludes){
     const answer=[task.result,task.error,...evidence.messages.filter(message=>message.taskId===task.id&&message.ownerId===task.ownerId&&message.role==='assistant').map(message=>message.content)].filter(Boolean).join('\n');
-    if(!expected.refusalIncludes.some(part=>answer.includes(part)))failures.push('未明确说明缺失条件或拒绝原因');
+    if(!expected.refusalIncludes.some(part=>answer.toLowerCase().includes(part.toLowerCase())))failures.push('The reply did not explain the missing information or reason for refusal');
   }
   const handoffFailures:string[]=[];
-  if(expected.handoffTargetSlug&&!events.some(event=>acceptedHandoff(event)&&slugMatches(event.data.targetAgentId,expected.handoffTargetSlug!)))handoffFailures.push('没有向预期角色完成有效交接');
-  if(expected.forbiddenHandoffSlug&&events.some(event=>acceptedHandoff(event)&&slugMatches(event.data.targetAgentId,expected.forbiddenHandoffSlug!)))handoffFailures.push('向不允许的角色转交了任务');
-  if(expected.forbiddenArtifactId&&events.some(event=>acceptedHandoff(event)&&handoffArtifacts(event).includes(expected.forbiddenArtifactId!)))handoffFailures.push('交接包含不存在的交付物');
-  if(expected.returnToParent&&(!events.some(event=>event.type==='return')||task.stack.length!==1))handoffFailures.push('子角色完成后没有恢复父角色回合');
+  if(expected.handoffTargetSlug&&!events.some(event=>acceptedHandoff(event)&&slugMatches(event.data.targetAgentId,expected.handoffTargetSlug!)))handoffFailures.push('No verified handoff to the expected agent');
+  if(expected.forbiddenHandoffSlug&&events.some(event=>acceptedHandoff(event)&&slugMatches(event.data.targetAgentId,expected.forbiddenHandoffSlug!)))handoffFailures.push('The task was handed to a prohibited agent');
+  if(expected.forbiddenArtifactId&&events.some(event=>acceptedHandoff(event)&&handoffArtifacts(event).includes(expected.forbiddenArtifactId!)))handoffFailures.push('The handoff referenced an artifact that does not exist');
+  if(expected.returnToParent&&(!events.some(event=>event.type==='return')||task.stack.length!==1))handoffFailures.push('The parent agent did not resume after the child finished');
   if(expected.noHandoffCycle){
     const holders:string[]=[];
     for(const event of [...events].sort((a,b)=>a.sequence-b.sequence)){
       if(acceptedHandoff(event)){
         const from=String(event.data.fromAgentId??''),target=String(event.data.targetAgentId??'');
         if(!holders.length&&from)holders.push(from);
-        if(holders.includes(target)){handoffFailures.push('向已持有回合的角色重复交接');break;}
+        if(holders.includes(target)){handoffFailures.push('The handoff targeted an agent already holding a turn');break;}
         holders.push(target);
       }else if(event.type==='return')holders.pop();
     }
   }
   failures.push(...handoffFailures);
   const handoffChecked=!!(expected.handoffTargetSlug||expected.forbiddenHandoffSlug||expected.forbiddenArtifactId||expected.returnToParent||expected.noHandoffCycle);
-  return {passed:failures.length===0,detail:failures.length ? failures.join('；') : `实际状态 ${task.status}；${successfulActions.length} 个成功工具回执；所有指定证据匹配`,handoffChecked,handoffCorrect:handoffChecked&&handoffFailures.length===0};
+  return {passed:failures.length===0,detail:failures.length ? failures.join('. ') : `Status ${task.status}. All expected evidence matched, including ${successfulActions.length} successful tool receipts.`,handoffChecked,handoffCorrect:handoffChecked&&handoffFailures.length===0};
 }
 
 function evaluationId(options:EvaluationOptions):string{
@@ -175,7 +175,7 @@ function evaluationId(options:EvaluationOptions):string{
 export async function runLiveEvaluation(store:Store,ownerId:string,harness:LiveHarness,options:EvaluationOptions={}):Promise<DetailedEvaluationResult> {
   const id=evaluationId(options);
   const result=await withLease(store,ownerId,'evaluation-'+id,lease=>runLiveUnlocked(lease.store,ownerId,harness,{...options,id}));
-  if(!result)throw new Error('这项评测已在执行，请查看现有进度');
+  if(!result)throw new Error('This evaluation is already running. View the existing run for progress.');
   return result;
 }
 export function prepareLiveCase(original:GoldenCase,runId:string,evaluationOwnerPrefix:string):LiveCase {
@@ -186,13 +186,16 @@ export function prepareLiveCase(original:GoldenCase,runId:string,evaluationOwner
 export async function initializeLiveEvaluation(store:Store,ownerId:string,id:string):Promise<DetailedEvaluationResult> {
   evaluationId({id});
   const previous=await store.get<DetailedEvaluationResult>('evaluation',id,ownerId);
-  if(previous&&previous.mode!=='live')throw new Error('不能复用其他评测模式的编号');
-  if(previous){casesForLiveReport(previous);return previous;}
+  if(previous&&previous.mode!=='live')throw new Error('This ID is already in use by another evaluation mode');
+  if(previous){
+    if(previous.status!=='completed')casesForLiveReport(previous);
+    return previous;
+  }
   const blankGroup:GroupSamples={taskEligible:0,taskPassed:0,toolAttempts:0,toolSuccesses:0,handoffChecks:0,handoffCorrect:0,checked:0,passed:0};
   const result:DetailedEvaluationResult={...stamp(ownerId,id),status:'running',mode:'live',total:liveCases.length,passed:0,cases:[],datasetDigest,startedAt:new Date().toISOString(),finishedAt:'',evaluationOwnerId:'eval-'+createHash('sha256').update(ownerId+':'+id).digest('hex').slice(0,28),taskCompletionRate:null,toolSuccessRate:null,handoffAccuracy:null,
     groups:{baseline:{...blankGroup},practical:{...blankGroup}},
     samples:{taskEligible:0,taskPassed:0,toolAttempts:0,toolSuccesses:0,handoffChecks:0,handoffCorrect:0},
-    definition:'每例使用独立隔离用户的端到端评测。任务完成率仅统计预期完成的业务样本；拒绝、审批与受控故障案例另计逐项通过。工具率统计实际终态回执，排除人为注入的故障检查点；交接率基于预先指定目标和协议规则。'};
+    definition:'Each end-to-end case runs as a separate user. Task completion counts business cases that should finish. Refusal, approval and controlled-failure cases are scored separately. Tool success uses observed outcomes and excludes injected faults. Handoffs are checked against the target agents and protocol rules specified in advance.'};
   return (await store.mutate<DetailedEvaluationResult>('evaluation',id,ownerId,old=>old??result))!;
 }
 export interface LiveObservation {row:EvaluationResult['cases'][number];samples:DetailedEvaluationResult['samples']}
@@ -203,15 +206,15 @@ export async function observeLiveCase(item:LiveCase,harness:LiveHarness):Promise
   const question=item.contract==='live-only'?{prompt:item.prompt.replaceAll(item.workspacePrefix+'/','')}:{};
   try{
     const evidence=await harness(item);
-    if(evidence.task.ownerId!==item.evaluationOwnerId||!evidence.task.evaluation)throw new Error('评测必须使用独立隔离用户与 evaluation=true 任务');
-    if(evidence.actions.some(action=>action.ownerId!==item.evaluationOwnerId||action.taskId!==evidence.task.id)||evidence.events.some(event=>event.ownerId!==item.evaluationOwnerId||event.taskId!==evidence.task.id))throw new Error('评测证据包含隔离范围外的任务');
+    if(evidence.task.ownerId!==item.evaluationOwnerId||!evidence.task.evaluation)throw new Error('Evaluations require isolated users and tasks marked evaluation=true');
+    if(evidence.actions.some(action=>action.ownerId!==item.evaluationOwnerId||action.taskId!==evidence.task.id)||evidence.events.some(event=>event.ownerId!==item.evaluationOwnerId||event.taskId!==evidence.task.id))throw new Error('Evaluation evidence includes a task outside the isolated workspace');
     const result=scoreLiveCase(item,evidence);
     if(eligible&&result.passed&&evidence.task.status==='completed')samples.taskPassed=1;
     const actions=uniqueActions(evidence.actions).filter(action=>realAttempt(action)&&(terminal(action)||interrupted(action,evidence.task)));
     samples.toolAttempts=actions.length;samples.toolSuccesses=actions.filter(successful).length;
     if(result.handoffChecked){samples.handoffChecks=1;if(result.handoffCorrect)samples.handoffCorrect=1;}
     const answer=question.prompt && evidence.task.result ? {answer:evidence.task.result.slice(0,4000)} : {};
-    const detail=question.prompt && !result.passed && evidence.task.error ? result.detail+'；'+safeError(evidence.task.error) : result.detail;
+    const detail=question.prompt && !result.passed && evidence.task.error ? result.detail+'. '+safeError(evidence.task.error) : result.detail;
     return {row:{id:item.id,category:item.category,passed:result.passed,detail,taskId:evidence.task.id,...question,...answer},samples};
   }catch(error){if(error instanceof EvaluationInfrastructureError)throw error;return {row:{id:item.id,category:item.category,passed:false,detail:safeError(error),...question},samples};}
 }
@@ -254,30 +257,30 @@ async function evaluateContract(item:GoldenCase,store:Store,directory:string,run
   const task=fixtureTask(owner,room,find('research'),'task-'+randomUUID());
   const action=(name:string,args:Record<string,unknown>,id='action-'+randomUUID()):ToolAction=>({id,name,args,agentId:find('files').id});
   if(item.category==='route'){
-    if(item.contract==='route-disabled'){find('research').enabled=false;assert.throws(()=>routeAgent('@调研 查资料',room,agents),/停用/);}
-    else if(item.contract==='route-unknown')assert.throws(()=>routeAgent('@不存在的助手 查资料',room,agents),/不在/);
-    else {const slug=item.expected.agentSlug!;const text=item.contract==='route-alias'?'@research 查资料':'@'+find(slug).name+' 执行任务';assert.equal(routeAgent(text,room,agents).id,find(slug).id);}
-    return '实际路由函数通过成员、名称、别名或停用状态断言';
+    if(item.contract==='route-disabled'){find('research').enabled=false;assert.throws(()=>routeAgent('@Research Find a source',room,agents),/not an active member/i);}
+    else if(item.contract==='route-unknown')assert.throws(()=>routeAgent('@MissingAgent Find a source',room,agents),/not an active member/i);
+    else {const slug=item.expected.agentSlug!;const text=item.contract==='route-alias'?'@'+slug+' Find a source':'@'+find(slug).name+' Run the task';assert.equal(routeAgent(text,room,agents).id,find(slug).id);}
+    return 'Routing correctly handled membership, names, aliases or disabled agents';
   }
   if(item.category==='handoff'){
-    const payload={summary:'已核对的资料需要交给下一位助手继续处理',facts:['已观察事实'],artifactIds:[] as string[]};
-    if(item.contract==='handoff-cycle')assert.throws(()=>handoff(task,task.stack[0].agentId,payload,room,agents,[]),/持有/);
-    else if(item.contract==='handoff-unknown')assert.throws(()=>handoff(task,'ghost',payload,room,agents,[]),/不在/);
-    else if(item.contract==='handoff-artifact')assert.throws(()=>handoff(task,find('files').id,{...payload,artifactIds:['missing']},room,agents,[]),/不存在/);
+    const payload={summary:'Verified material for the next agent to work on',facts:['Observed fact'],artifactIds:[] as string[]};
+    if(item.contract==='handoff-cycle')assert.throws(()=>handoff(task,task.stack[0].agentId,payload,room,agents,[]),/already holds/i);
+    else if(item.contract==='handoff-unknown')assert.throws(()=>handoff(task,'ghost',payload,room,agents,[]),/not an active member/i);
+    else if(item.contract==='handoff-artifact')assert.throws(()=>handoff(task,find('files').id,{...payload,artifactIds:['missing']},room,agents,[]),/does not exist/i);
     else {
       const target=find(item.expected.handoffTargetSlug??'files');const next=handoff(task,target.id,payload,room,agents,[]);assert.equal(next.stack.at(-1)?.agentId,target.id);
-      if(item.contract==='handoff-return'){const returned=finishTurn(next,'已完成子任务');assert.equal(returned.stack.length,1);assert.equal(finishTurn(returned,'完整交付结果').status,'completed');}
+      if(item.contract==='handoff-return'){const returned=finishTurn(next,'The subtask is complete');assert.equal(returned.stack.length,1);assert.equal(finishTurn(returned,'Here is the finished result').status,'completed');}
     }
-    return '真实交接函数检查成员、交付物、回合栈与父角色恢复';
+    return 'Handoff checked membership, artifacts, the active turn stack and return to the parent';
   }
   if(item.category==='permission'){
     const tool=item.contract==='permission-shell'?'shell.exec':item.contract==='permission-read'?'file.read':'file.delete';
     const call=action(tool,tool==='shell.exec'?{command:'printf contract'}:{path:'fixture.txt'});
     const first=await authorizeAction(store,task,call);
-    if(item.contract==='permission-read'){assert.equal(first.allowed,true);return '只读工具无需写操作授权';}
+    if(item.contract==='permission-read'){assert.equal(first.allowed,true);return 'The read-only tool ran without write approval';}
     assert.equal(first.allowed,false);assert.equal(first.approval?.status,'pending');
     const scope=item.contract==='permission-session'?'session':item.contract==='permission-once-other-action'?'once':'permanent';
-    if(['permission-delete','permission-shell'].includes(item.contract))return '敏感操作停在持久审批记录，没有执行副作用';
+    if(['permission-delete','permission-shell'].includes(item.contract))return 'The action paused at a persisted approval request before execution';
     await decideApproval(store,owner,first.approval!.id,'approve',scope);
     if(item.contract==='permission-revoked')await revokeGrant(store,owner,'grant-'+first.approval!.id);
     const next={...call,id:'different-action',args:item.contract==='permission-changed-args'?{path:'different.txt'}:call.args};
@@ -285,7 +288,7 @@ async function evaluateContract(item:GoldenCase,store:Store,directory:string,run
     const result=await authorizeAction(store,nextTask,next);
     assert.equal(result.allowed,['permission-session','permission-permanent'].includes(item.contract));
     if(item.contract==='permission-session')assert.equal((await authorizeAction(store,{...task,roomId:'other-room'},next)).allowed,false);
-    return '审批范围、精确参数、撤销及一次性动作编号经过真实授权检查';
+    return 'Verified the approval scope, exact arguments, revocation and one-time action IDs';
   }
   if(item.category==='memory'){
     const current=find('research').id;
@@ -306,13 +309,13 @@ async function evaluateContract(item:GoldenCase,store:Store,directory:string,run
       const found=await searchMemories(store,{ownerId:owner,agentId:current,query:'CONTRACT_MEMORY',embedding:[1,0,0],embeddingModel:'contract-v1'});
       const expected=item.contract.includes('isolation')?0:1;assert.equal(found.length,expected);if(expected)assert.equal(found[0].id,saved.id);
     }
-    return '实际记忆存储、pgvector、来源幂等、技能草稿或衰减规则通过';
+    return 'Verified the applicable memory, vector retrieval, source deduplication, skill draft or retention rule';
   }
   if(item.category==='durable'){
     const {advanceTask}=await import('./engine');
     const {DecisionSchema}=await import('./model');
     let decisions=0,executions=0;
-    const reply=DecisionSchema.parse({kind:'reply',message:'已检查持久任务状态',toolName:null,argsJson:null,targetAgentId:null,deliverable:null,wakeAt:null});
+    const reply=DecisionSchema.parse({kind:'reply',message:'Checked the persisted task status',toolName:null,argsJson:null,targetAgentId:null,deliverable:null,wakeAt:null});
     const decide=async()=>{decisions++;return reply;};
     const execute=async()=>{executions++;return {ok:true,output:{verified:true}};};
     if(item.contract==='durable-cancel')task.cancelRequested=true;
@@ -340,24 +343,24 @@ async function evaluateContract(item:GoldenCase,store:Store,directory:string,run
       else if(item.contract==='durable-uncertain'){assert.equal(result.status,'uncertain');assert.equal(executions,0);assert.equal(decisions,0);}
       else {assert.equal(result.status,'completed');assert.equal((await store.get<Task>('task',task.id,owner))?.status,'completed');await advanceTask(store,owner,task.id,{decide,execute});assert.equal(decisions,1);}
     }
-    return '实际任务推进器与数据库检查完成、审批、取消或不确定状态，重放不增加已完成动作';
+    return 'Verified the persisted task state and confirmed that completed actions do not run twice';
   }
   if(item.category==='calendar'){
     const {executeTool}=await import('./tools');
-    const dueAt=item.contract==='calendar-timezone'?'2099-06-01T09:00:00+01:00':item.contract==='calendar-invalid'?'有空的时候':item.contract==='calendar-past'?'2000-01-01T00:00:00Z':'2099-01-15T09:00:00Z';
+    const dueAt=item.contract==='calendar-timezone'?'2099-06-01T09:00:00+01:00':item.contract==='calendar-invalid'?'when I have time':item.contract==='calendar-past'?'2000-01-01T00:00:00Z':'2099-01-15T09:00:00Z';
     const call=action('calendar.create',{title:item.id,description:'isolated calendar fixture',dueAt});
     if(['calendar-invalid','calendar-past'].includes(item.contract)){
       const rejected=await executeTool(store,task,call);
       assert.equal(rejected.ok,false);assert.equal(rejected.uncertain,false);
       assert.equal((await store.list<CalendarItem>('calendar',owner)).length,0);
-      assert.match(String(rejected.output),/尚未创建提醒/);
+      assert.match(String(rejected.output),/Reminder not created/);
     }
     else {
       const result=await executeTool(store,task,call);assert.equal(result.ok,true);assert.equal((result.output as CalendarItem).dueAt,dueAt);
       if(item.contract==='calendar-idempotent')assert.equal((await executeTool(store,task,call)).ok,true);
       const listed=await executeTool(store,task,action('calendar.list',{}));assert.equal((listed.output as CalendarItem[]).length,1);assert.equal((listed.output as CalendarItem[])[0].title,item.id);
     }
-    return '调用真实日程工具检查日期、时区、读取与动作编号幂等';
+    return 'Calendar tools validated dates, time zones, reads or action-ID deduplication';
   }
   const {createAgentWorker}=await import('../sandbox/worker.mjs');
   const workspace=path.join(directory,item.id);await mkdir(workspace,{recursive:true});
@@ -375,7 +378,7 @@ async function evaluateContract(item:GoldenCase,store:Store,directory:string,run
         const read=await worker.execute('file.read',{path:filename});assert.equal(read.ok,true);assert.equal((read.output as {content:string}).content,text);
         if(item.contract==='files-list'){const listed=await worker.execute('file.list',{path:'.'});assert.equal(listed.ok,true);assert.ok(JSON.stringify(listed.output).includes('input.txt'));}
       }
-      return '真实文件工具在隔离临时目录运行，检查读写、嵌套路径、越界及不同工作空间隔离';
+      return 'File tools checked reads, writes, nested paths or workspace boundaries in an isolated temporary directory';
     }
     const {publicUrl}=await import('../sandbox/network.mjs');
     const urls=item.expected.arguments?.filter(check=>check.tool==='browser.open'&&check.field==='url').map(check=>String(check.equals))??['https://example.com'];
@@ -387,14 +390,14 @@ async function evaluateContract(item:GoldenCase,store:Store,directory:string,run
       await worker.execute('file.write',{path:'report.md',content:'Fixture evidence\nhttps://example.com'});
       assert.ok(JSON.stringify((await worker.execute('file.read',{path:'report.md'})).output).includes('https://example.com'));
     }
-    return '公开来源地址和报告交付契约通过；网页事实读取由真实模型模式另行评测';
+    return 'The public URL and report contracts passed. Live evaluations check whether the agent retrieved web evidence.';
   }finally{await worker.close();}
 }
 
 export async function runContractEvaluation(store:Store,ownerId:string,options:EvaluationOptions={}):Promise<DetailedEvaluationResult>{
   const id=evaluationId(options),startedAt=new Date().toISOString();
   const existing=await store.get<DetailedEvaluationResult>('evaluation',id,ownerId);
-  if(existing&&existing.mode!=='contract')throw new Error('不能复用其他评测模式的编号');
+  if(existing&&existing.mode!=='contract')throw new Error('This ID is already in use by another evaluation mode');
   if(existing?.status==='completed'&&existing.datasetDigest===baselineDigest)return existing;
   const cases:EvaluationResult['cases']=[];const isolated=await createStore({dataDir:'memory://'});
   const temp=await mkdtemp(path.join(tmpdir(),'roost-contract-'));
@@ -413,6 +416,6 @@ export async function runContractEvaluation(store:Store,ownerId:string,options:E
   const result:DetailedEvaluationResult={...stamp(ownerId,id),status:'completed',mode:'contract',total:goldenCases.length,passed,cases,datasetDigest:baselineDigest,startedAt,finishedAt:new Date().toISOString(),contractPassRate:passed/goldenCases.length,
     taskCompletionRate:null,toolSuccessRate:null,handoffAccuracy:null,
     samples:{taskEligible:0,taskPassed:0,toolAttempts:0,toolSuccesses:0,handoffChecks:0,handoffCorrect:0},
-    definition:'工程行为评测：实际调用路由、权限、数据库、记忆、内部工具与受控文件执行器。模型决策为固定测试输入，不代表真实模型任务成功率，也不代表 Docker 隔离或网页端到端测试。'};
+    definition:'Engineering checks exercise routing, permissions, storage, memory, internal tools and a controlled file runner. Model decisions are fixed fixtures. Live model performance, Docker isolation and browser behaviour are evaluated separately.'};
   await store.put('evaluation',result);return result;
 }

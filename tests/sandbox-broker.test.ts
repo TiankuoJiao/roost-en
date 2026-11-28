@@ -8,7 +8,7 @@ import { createEgressProxy } from '../sandbox/egress.mjs';
 
 it('requires broker authentication before Docker calls and rejects malformed actions',async()=>{
   let touches=0;const docker={ping:async()=>{touches++;},getImage:()=>({inspect:async()=>({})}),getNetwork:()=>({inspect:async()=>({Internal:true})})};
-  const dir=await mkdtemp(join(tmpdir(),'roost-broker-'));
+  const dir=await mkdtemp(join(tmpdir(),'roost-en-broker-'));
   const token='test-broker-token-at-least-24-characters';
   const broker=createBroker({docker,token,stateDir:dir});await new Promise<void>(r=>broker.server.listen(0,'127.0.0.1',r));
   const endpoint=`http://127.0.0.1:${(broker.server.address() as {port:number}).port}`;

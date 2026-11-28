@@ -61,7 +61,7 @@ function safeFetchFor(origin:string):typeof fetch {
 }
 
 async function withClient<T>(connection:McpConnection,operation:(client:Client)=>Promise<T>):Promise<T>{
-  if(!connection.enabled)throw new Error('该 MCP 连接已停用');
+  if(!connection.enabled)throw new Error('This MCP connection is disabled');
   const url=validateMcpUrl(connection.url);
   const headers:Record<string,string>={};
   for(const [key,value] of Object.entries(connection.headers||{})){
@@ -85,17 +85,17 @@ export async function listMcpTools(connection:McpConnection):Promise<McpToolInfo
   });
 }
 export async function callMcpTool(connection:McpConnection,name:string,args:Record<string,unknown>):Promise<ToolResult>{
-  if(!connection.enabled)return {ok:false,output:'该 MCP 连接已停用'};
-  if(!connection.allowedTools.includes(name))return {ok:false,output:'该工具没有加入此连接的允许列表'};
-  if(!args||typeof args!=='object'||Array.isArray(args)||JSON.stringify(args).length>1_000_000)return {ok:false,output:'MCP 参数无效或过大'};
+  if(!connection.enabled)return {ok:false,output:'This MCP connection is disabled'};
+  if(!connection.allowedTools.includes(name))return {ok:false,output:'This tool is not allowed on this connection'};
+  if(!args||typeof args!=='object'||Array.isArray(args)||JSON.stringify(args).length>1_000_000)return {ok:false,output:'MCP arguments are invalid or too large'};
   let dispatched=false;
   try{
     return await withClient(connection,async client=>{
       dispatched=true;
       const response=await client.callTool({name,arguments:args},undefined,{timeout:30000,resetTimeoutOnProgress:false});
       const encoded=JSON.stringify(response);
-      if(encoded.length>500_000)return {ok:false,output:'MCP 回执过大，无法安全保存',uncertain:true};
+      if(encoded.length>500_000)return {ok:false,output:'The MCP receipt is too large to store safely',uncertain:true};
       return {ok:response.isError!==true,output:response};
     });
-  }catch(error){return {ok:false,uncertain:dispatched,output:dispatched?'MCP 调用未取得完整回执，需要核对结果。':error instanceof Error?error.message:'MCP 连接失败'};}
+  }catch(error){return {ok:false,uncertain:dispatched,output:dispatched?'The MCP call returned no complete receipt. Verify its outcome.':error instanceof Error?error.message:'MCP connection failed'};}
 }

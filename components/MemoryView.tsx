@@ -18,24 +18,24 @@ import { api, errorMessage, formatTime } from "./api";
 import { EmptyState, InlineError, Modal, Spinner } from "./ui";
 
 const labels = {
-  episodic: "会话经历",
-  semantic: "长期要点",
-  procedural: "技能脚本",
+  episodic: "Events",
+  semantic: "Facts",
+  procedural: "Skills",
 };
 type LearningRecord = Pick<SkillLearning, "id" | "taskId" | "agentId" | "state" | "reason" | "checks" | "skillId" | "createdAt" | "updatedAt"> & {
   sourceTaskTitle?: string;
   skillName?: string;
 };
 const learningLabels: Record<SkillLearning["state"], string> = {
-  queued: "等待学习",
-  summarizing: "正在提炼",
-  validating: "正在验证",
-  published: "已学会",
-  skipped: "已跳过",
-  rejected: "未通过验证",
-  failed: "学习未完成",
+  queued: "Queued",
+  summarizing: "Extracting",
+  validating: "Validating",
+  published: "Learned",
+  skipped: "Skipped",
+  rejected: "Validation failed",
+  failed: "Learning failed",
 };
-const parameterLabels = { string: "文字", number: "数字", boolean: "是或否", array: "列表", object: "对象" };
+const parameterLabels = { string: "Text", number: "Number", boolean: "Boolean", array: "List", object: "Object" };
 
 function SkillUsage({ memory }: { memory: Memory }) {
   const skill = memory.skill;
@@ -44,25 +44,25 @@ function SkillUsage({ memory }: { memory: Memory }) {
     <span className={`status-badge ${skill.approved ? "completed" : "waiting_approval"}`}>
       {skill.approved && <CheckCircle2 size={12} />}
       {skill.learned
-        ? skill.approved ? "自动验证通过" : "自动技能 · 已停用"
-        : skill.approved ? "人工已审核" : "等待人工审核"}
+        ? skill.approved ? "Automatically validated" : "Learned skill · disabled"
+        : skill.approved ? "Reviewed" : "Awaiting review"}
     </span>
     {skill.learned && <p className="muted small">
-      {skill.learned.testCount} 项验证通过 · {formatTime(skill.learned.validatedAt)}
+      {skill.learned.testCount} checks passed · {formatTime(skill.learned.validatedAt)}
     </p>}
     {(skill.parameters || skill.inputDescription || skill.outputDescription || skill.exampleInput) && <details>
-      <summary>参数与使用示例</summary>
-      {skill.inputDescription && <p className="muted small">输入：{skill.inputDescription}</p>}
+      <summary>Parameters and examples</summary>
+      {skill.inputDescription && <p className="muted small">Input · {skill.inputDescription}</p>}
       {skill.parameters && <dl className="skill-parameters">
         {skill.parameters.map((parameter) => <div key={parameter.name}>
-          <dt><code>{parameter.name}</code> · {parameterLabels[parameter.type]} · {parameter.required ? "必填" : "可选"}</dt>
+          <dt><code>{parameter.name}</code> · {parameterLabels[parameter.type]} · {parameter.required ? "Required" : "Optional"}</dt>
           <dd>{parameter.description}</dd>
         </div>)}
-        {skill.parameters.length === 0 && <p className="muted small">无需额外参数。</p>}
+        {skill.parameters.length === 0 && <p className="muted small">No additional parameters.</p>}
       </dl>}
-      {skill.outputDescription && <p className="muted small">输出：{skill.outputDescription}</p>}
-      {skill.exampleInput && <><p className="muted small">输入示例</p><pre>{JSON.stringify(skill.exampleInput, null, 2)}</pre></>}
-      {skill.learned && <p className="skill-source muted small">来源任务：{skill.learned.sourceTaskIds.join("、")}</p>}
+      {skill.outputDescription && <p className="muted small">Output · {skill.outputDescription}</p>}
+      {skill.exampleInput && <><p className="muted small">Example input</p><pre>{JSON.stringify(skill.exampleInput, null, 2)}</pre></>}
+      {skill.learned && <p className="skill-source muted small">Source task · {skill.learned.sourceTaskIds.join(", ")}</p>}
     </details>}
   </div>;
 }
@@ -70,37 +70,37 @@ function SkillUsage({ memory }: { memory: Memory }) {
 function LearningHistory({ records, agents, loading, error }: { records: LearningRecord[]; agents: Agent[]; loading: boolean; error: string }) {
   return <section className="learning-section" aria-labelledby="learning-heading">
     <div className="learning-heading">
-      <div><h2 id="learning-heading">自动学习</h2><p className="muted small">从已完成的任务中提炼可复用方法，通过验证后保存为技能。</p></div>
-      <span className="muted small">{records.length} 条记录</span>
+      <div><h2 id="learning-heading">Skill learning</h2><p className="muted small">Roost extracts reusable steps from completed tasks and tests them before publishing a skill.</p></div>
+      <span className="muted small">{records.length} {records.length === 1 ? "record" : "records"}</span>
     </div>
     <InlineError error={error} />
-    {loading ? <Spinner label="正在读取学习记录" /> : records.length ? <div className="learning-list">
+    {loading ? <Spinner label="Loading learning records" /> : records.length ? <div className="learning-list">
       {records.map((record) => <article className="learning-item" key={record.id}>
         <div className="learning-item-top">
-          <strong>{record.skillName || record.sourceTaskTitle || "任务学习"}</strong>
+          <strong>{record.skillName || record.sourceTaskTitle || "Learning run"}</strong>
           <span className={`status-badge ${record.state === "published" ? "completed" : record.state === "failed" || record.state === "rejected" ? "failed" : "queued"}`}>
             {["queued", "summarizing", "validating"].includes(record.state) && <Loader2 size={12} className="spin" />}
             {learningLabels[record.state]}
           </span>
         </div>
-        <p className="skill-source muted small">来源任务：{record.sourceTaskTitle ? `${record.sourceTaskTitle} · ` : ""}{record.taskId}</p>
+        <p className="skill-source muted small">Source task · {record.sourceTaskTitle ? `${record.sourceTaskTitle} · ` : ""}{record.taskId}</p>
         <div className="learning-item-meta muted small">
-          <span>{agents.find((agent) => agent.id === record.agentId)?.name || "助手"}</span>
+          <span>{agents.find((agent) => agent.id === record.agentId)?.name || "Agent"}</span>
           <span>{formatTime(record.updatedAt)}</span>
-          <span>{record.checks.length ? `${record.checks.filter((check) => check.passed).length} / ${record.checks.length} 项验证通过` : "尚无验证结果"}</span>
+          <span>{record.checks.length ? `${record.checks.filter((check) => check.passed).length} / ${record.checks.length} checks passed` : "No validation results yet"}</span>
         </div>
         {record.reason && <p className="learning-reason">{record.reason}</p>}
         {record.checks.length > 0 && <details>
-          <summary>查看验证结果</summary>
+          <summary>View validation results</summary>
           <ul className="learning-checks">
             {record.checks.map((check, index) => <li key={`${check.name}-${index}`}>
-              <span>{check.passed ? "通过" : "未通过"} · {check.name}</span>
+              <span>{check.passed ? "Passed" : "Failed"} · {check.name}</span>
               {check.error && <p>{check.error}</p>}
             </li>)}
           </ul>
         </details>}
       </article>)}
-    </div> : !error && <p className="muted small">还没有学习记录。完成任务后，这里会显示提炼与验证的进度。</p>}
+    </div> : !error && <p className="muted small">No learning runs yet. After an eligible task completes, its extraction and validation progress appears here.</p>}
   </section>;
 }
 export default function MemoryView({
@@ -230,7 +230,7 @@ export default function MemoryView({
         { method: "POST" },
       );
       setNotice(
-        `已完成整理${typeof result?.merged === "number" ? `，归并 ${result.merged} 条` : ""}${typeof result?.archived === "number" ? `，归档 ${result.archived} 条` : ""}。`,
+        `Memory review complete${typeof result?.merged === "number" ? `, merged ${result.merged} items` : ""}${typeof result?.archived === "number" ? `, archived ${result.archived} items` : ""}.`,
       );
       refresh();
     } catch (e) {
@@ -278,9 +278,9 @@ export default function MemoryView({
     <div className="page-content">
       <div className="page-title">
         <div>
-          <span className="eyebrow">记住有用的事</span>
-          <h1>记忆与技能</h1>
-          <p>会话留下经历，长期要点帮助理解你，技能保存可复用的方法。</p>
+          <span className="eyebrow">Workspace knowledge</span>
+          <h1>Memory and skills</h1>
+          <p>Browse past events, recall saved facts and reuse skills across tasks.</p>
         </div>
         <div className="button-row">
           <button
@@ -289,7 +289,7 @@ export default function MemoryView({
             onClick={consolidate}
           >
             <RefreshCw size={16} className={busy ? "spin" : ""} />
-            整理记忆
+            Consolidate memories
           </button>
           <button
             className="button primary"
@@ -299,17 +299,17 @@ export default function MemoryView({
             }}
           >
             <Plus size={16} />
-            添加记忆
+            Add memory
           </button>
         </div>
       </div>
       <div className="toolbar">
         <div className="segmented">
           {[
-            ["all", "全部"],
-            ["episodic", "会话经历"],
-            ["semantic", "长期要点"],
-            ["procedural", "技能脚本"],
+            ["all", "All"],
+            ["episodic", "Events"],
+            ["semantic", "Facts"],
+            ["procedural", "Skills"],
           ].map(([value, label]) => (
             <button
               key={value}
@@ -325,8 +325,8 @@ export default function MemoryView({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索记忆"
-            aria-label="搜索记忆"
+            placeholder="Search memories"
+            aria-label="Search memories"
           />
         </label>
       </div>
@@ -356,11 +356,11 @@ export default function MemoryView({
                     <Code2 size={16} />
                   )}{" "}
                   {labels[memory.kind]}
-                  {memory.archived ? " · 已归档" : ""}
+                  {memory.archived ? " · Archived" : ""}
                 </span>
                 <button
                   className="icon-button"
-                  aria-label="删除这条记忆"
+                  aria-label="Delete this memory"
                   onClick={() => {
                     setError("");
                     setRemove(memory);
@@ -374,9 +374,9 @@ export default function MemoryView({
               {memory.skill && <SkillUsage memory={memory} />}
               {memory.skill && (
                 <details>
-                  <summary>查看 {memory.skill.language} 脚本</summary>
+                  <summary>View {memory.skill.language} script</summary>
                   <pre>{memory.skill.script}</pre>
-                  <p className="muted small">执行技能时仍会检查操作权限。</p>
+                  <p className="muted small">Permission checks apply each time the skill runs.</p>
                   <button
                     className="button secondary small-button"
                     style={{ marginTop: 10 }}
@@ -385,20 +385,20 @@ export default function MemoryView({
                       setReview(memory);
                     }}
                   >
-                    {memory.skill.learned ? "管理自动技能" : memory.skill.approved ? "管理已审阅技能" : "审阅并启用技能"}
+                    {memory.skill.learned ? "Manage learned skill" : memory.skill.approved ? "Manage reviewed skill" : "Review and enable skill"}
                   </button>
                 </details>
               )}
               <footer>
                 <span>
                   {agents.find((a) => a.id === memory.agentId)?.name ||
-                    "共享记忆"}
+                    "Shared memory"}
                 </span>
                 <span>{formatTime(memory.createdAt)}</span>
               </footer>
               <div className="memory-meta">
-                <span>引用 {memory.sourceIds.length} 个来源</span>
-                <span>使用 {memory.accessCount} 次</span>
+                <span>Sources · {memory.sourceIds.length}</span>
+                <span>Uses · {memory.accessCount}</span>
               </div>
             </article>
           ))}
@@ -406,38 +406,38 @@ export default function MemoryView({
       ) : (
         <EmptyState
           icon={<BookOpen size={29} />}
-          title={query ? "没有找到相关记忆" : "记忆会在使用中积累"}
+          title={query ? "No matching memories" : "No memories yet"}
         >
-          可以先记下一条偏好，或者保存一段你希望复用的技能脚本。
+          Add a preference or save a script you want an agent to reuse.
         </EmptyState>
       )}
       {form && (
         <Modal
-          title="添加记忆"
+          title="Add memory"
           onClose={() => {
             if (!busy) setForm(false);
           }}
         >
           <div className="form-stack">
             <label className="field-label">
-              类型
+              Type
               <select
                 value={newKind}
                 onChange={(e) =>
                   setNewKind(e.target.value as "semantic" | "procedural")
                 }
               >
-                <option value="semantic">长期要点</option>
-                <option value="procedural">技能脚本</option>
+                <option value="semantic">Facts</option>
+                <option value="procedural">Skills</option>
               </select>
             </label>
             <label className="field-label">
-              可使用的助手
+              Available to
               <select
                 value={agentId}
                 onChange={(e) => setAgentId(e.target.value)}
               >
-                <option value="">全部助手共享</option>
+                <option value="">All agents</option>
                 {agents.map((a) => (
                   <option value={a.id} key={a.id}>
                     {a.name}
@@ -447,27 +447,27 @@ export default function MemoryView({
             </label>
             {newKind === "semantic" ? (
               <label className="field-label">
-                内容
+                Content
                 <textarea
                   rows={5}
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
-                  placeholder="例如：整理报告时，先给结论，再列来源。"
+                  placeholder="For example, start reports with the conclusion and include sources."
                 />
               </label>
             ) : (
               <>
                 <label className="field-label">
-                  技能名称
+                  Skill name
                   <input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     maxLength={100}
-                    placeholder="例如：把 CSV 汇总成报告"
+                    placeholder="For example, summarise a CSV report"
                   />
                 </label>
                 <label className="field-label">
-                  用途说明
+                  Purpose
                   <textarea
                     rows={2}
                     value={description}
@@ -475,7 +475,7 @@ export default function MemoryView({
                   />
                 </label>
                 <label className="field-label">
-                  脚本语言
+                  Script language
                   <select
                     value={language}
                     onChange={(e) =>
@@ -488,7 +488,7 @@ export default function MemoryView({
                   </select>
                 </label>
                 <label className="field-label">
-                  脚本内容
+                  Script
                   <textarea
                     className="code-input"
                     rows={9}
@@ -498,7 +498,7 @@ export default function MemoryView({
                   />
                 </label>
                 <p className="muted small">
-                  保存表示你已检查这段脚本。运行时仍受文件、发送及命令执行权限限制。
+                  Save after reviewing the script. Commands, file access and external writes still require permission.
                 </p>
               </>
             )}
@@ -518,14 +518,14 @@ export default function MemoryView({
               ) : (
                 <Plus size={16} />
               )}
-              保存
+              Save
             </button>
           </div>
         </Modal>
       )}
       {review?.skill && (
         <Modal
-          title={`${review.skill.learned ? "管理技能" : "审阅技能"} ${review.skill.name}`}
+          title={`${review.skill.learned ? "Manage skill" : "Review skill"} ${review.skill.name}`}
           onClose={() => {
             if (!busy) setReview(null);
           }}
@@ -536,8 +536,8 @@ export default function MemoryView({
           <pre>{review.skill.script}</pre>
           <p className="muted small" style={{ marginTop: 15 }}>
             {review.skill.learned
-              ? "启用后助手可请求运行已验证的这个版本；执行时仍会检查操作权限。内容发生修改后需要重新验证。"
-              : "确认后助手可请求运行这个版本的技能；命令执行仍要经过相应授权。脚本在此期间发生修改时，需要重新审阅。"}
+              ? "Enabling this version allows agents to request a run. Permission checks still apply. Edited versions require validation."
+              : "Once you approve this version, agents can request a run. Commands still require permission. Edited scripts require a new review."}
           </p>
           <InlineError error={error} />
           <button
@@ -550,20 +550,20 @@ export default function MemoryView({
             ) : (
               <Code2 size={16} />
             )}{" "}
-            {review.skill.approved ? "暂停使用这个技能" : review.skill.learned ? "启用已验证版本" : "已审阅，允许使用"}
+            {review.skill.approved ? "Disable this skill" : review.skill.learned ? "Enable validated version" : "Approve this version"}
           </button>
         </Modal>
       )}
       {remove && (
         <Modal
-          title="删除这条记忆"
+          title="Delete this memory"
           onClose={() => {
             if (!busy) setRemove(null);
           }}
         >
           <p className="prose">{remove.skill?.name || remove.content}</p>
           <p className="muted">
-            删除后，助手将不再检索这条记忆。原会话记录仍会保留。
+            Agents will stop retrieving this memory. The original chat remains available.
           </p>
           <InlineError error={error} />
           <button
@@ -572,7 +572,7 @@ export default function MemoryView({
             onClick={deleteMemory}
           >
             <Trash2 size={16} />
-            确认删除
+            Delete memory
           </button>
         </Modal>
       )}

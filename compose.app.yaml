@@ -1,10 +1,10 @@
 # Merge with compose.infra.yaml; never use --remove-orphans against half the stack.
-name: roost
+name: roost-en
 x-runtime: &runtime
   NODE_ENV: production
   NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-}
   ROOST_OWNER_ID: ${ROOST_OWNER_ID:-personal}
-  ROOST_PUBLIC_URL: ${ROOST_PUBLIC_URL:-http://127.0.0.1:3100}
+  ROOST_PUBLIC_URL: ${ROOST_PUBLIC_URL:-http://127.0.0.1:3101}
   ROOST_TIMEZONE: ${ROOST_TIMEZONE:-Europe/London}
   ROOST_ACCESS_PASSWORD: ${ROOST_ACCESS_PASSWORD:?Set ROOST_ACCESS_PASSWORD}
   ROOST_SECRET_KEY: ${ROOST_SECRET_KEY:?Set ROOST_SECRET_KEY}
@@ -25,19 +25,19 @@ x-logging: &logging
   options: {max-size: "5m", max-file: "2"}
 services:
   app:
-    image: roost-app:0.1
+    image: roost-en-app:0.1
     build:
       context: .
       target: app
       args:
         NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-}
-    container_name: roost-app
+    container_name: roost-en-app
     restart: unless-stopped
     init: true
     environment:
       <<: *runtime
       NODE_OPTIONS: --max-old-space-size=384
-    ports: ["127.0.0.1:${ROOST_PORT:-3100}:3100"]
+    ports: ["127.0.0.1:${ROOST_PORT:-3101}:3100"]
     volumes: ["app-data:/app/.data"]
     networks: [backend]
     mem_limit: 512m
@@ -56,11 +56,11 @@ services:
       start_period: 30s
     logging: *logging
   worker:
-    image: roost-worker:0.1
+    image: roost-en-worker:0.1
     build:
       context: .
       target: worker
-    container_name: roost-worker
+    container_name: roost-en-worker
     restart: unless-stopped
     init: true
     environment:
@@ -80,7 +80,7 @@ services:
     logging: *logging
   inngest:
     image: inngest/inngest:v1.53.0@sha256:cae99a7f08bf0c5c4b94d311c51f8bb90c18ecf5d24595933243e97a22d35bb4
-    container_name: roost-inngest
+    container_name: roost-en-inngest
     restart: unless-stopped
     init: true
     # Inngest v1.53 requires at least 5 free workers to scan. Keep headroom
@@ -92,7 +92,7 @@ services:
       INNGEST_REDIS_URI: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/1
       LOG_LEVEL: warn
       GOMEMLIMIT: 192MiB
-    ports: ["127.0.0.1:8288:8288"]
+    ports: ["127.0.0.1:8289:8288"]
     volumes: ["inngest-data:/data"]
     networks: [backend]
     mem_limit: 256m
@@ -110,6 +110,6 @@ services:
     logging: *logging
 volumes:
   app-data:
-    name: roost-app-data
+    name: roost-en-app-data
   inngest-data:
-    name: roost-inngest-data
+    name: roost-en-inngest-data

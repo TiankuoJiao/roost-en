@@ -18,7 +18,7 @@ const mime=p=>({'.md':'text/markdown','.txt':'text/plain','.json':'application/j
 function observeJobListings({jobKeywords=[],jobLocations=[],jobOffset=0}){
   if(!document.contentType.toLowerCase().includes('json'))return null;
   const text=document.querySelector('pre')?.textContent||document.body?.textContent||'';
-  if(text.length>20_000_000)throw new Error('招聘列表过大，请使用发布方的分页列表');
+  if(text.length>20_000_000)throw new Error('Job feed too large. Use the publisher\'s paginated feed.');
   const data=JSON.parse(text);
   const jobs=Array.isArray(data)?data:data?.jobs;
   if(!Array.isArray(jobs)||jobs.length>0&&!jobs.some(job=>job&&(job.absolute_url||job.hostedUrl||job.jobUrl)))return null;
@@ -82,7 +82,7 @@ export function createAgentWorker(options={}) {
     return page;
   }
   async function snapshot(){
-    if(!page||page.isClosed())throw new Error('请先打开一个网页');
+    if(!page||page.isClosed())throw new Error('Open a web page first');
     snapshotId=randomUUID().slice(0,8);snapshotUrl=page.url();
     const result=await page.evaluate(token=>{
       const controls=[];let n=0;
@@ -102,12 +102,12 @@ export function createAgentWorker(options={}) {
   }
   async function control(id){
     const recorded=references.get(id);
-    if(!page||!recorded||!snapshotId||page.url()!==snapshotUrl)throw new Error('页面或元素已变化，请先重新读取页面');
+    if(!page||!recorded||!snapshotId||page.url()!==snapshotUrl)throw new Error('The page or element changed. Read the page again.');
     const locator=page.locator(`[data-roost-element="${id}"]`);
-    if(await locator.count()!==1||!await locator.isVisible())throw new Error('当前元素不再可用，请重新读取页面');
+    if(await locator.count()!==1||!await locator.isVisible())throw new Error('The element is no longer available. Read the page again.');
     const current=await locator.evaluate(element=>({label:(element.innerText||element.getAttribute('aria-label')||element.getAttribute('placeholder')||element.name||'').trim().slice(0,180),type:element.type||'',href:element.tagName==='A'?element.href:undefined}));
-    if(current.type==='password')throw new Error('密码须由用户在登录界面输入');
-    if(current.label!==recorded.label||current.href!==recorded.href)throw new Error('元素内容发生变化，请重新读取页面');
+    if(current.type==='password')throw new Error('Enter passwords yourself on the sign-in page');
+    if(current.label!==recorded.label||current.href!==recorded.href)throw new Error('The element changed. Read the page again.');
     return locator;
   }
   async function observePage(navigation){
@@ -123,7 +123,7 @@ export function createAgentWorker(options={}) {
       view=await snapshot();
     }
     const output=navigation?{navigation,...view}:view;
-    if(!hasContent(view))return {ok:false,uncertain:false,output:{...output,error:'页面已打开，但尚无可核对的正文或控件。可稍后重新读取页面或查看截图。'}};
+    if(!hasContent(view))return {ok:false,uncertain:false,output:{...output,error:'The page opened without readable content or controls. Read it again later or inspect a screenshot.'}};
     return {ok:true,output};
   }
   async function executeNow(name,args){
@@ -133,7 +133,7 @@ export function createAgentWorker(options={}) {
       if(name.startsWith('file.')){
         const target=await safeWorkspacePath(workspace,args.path||'.',name==='file.write');
         const rel=relative(target);
-        if(rel==='.browser-profile'||rel.startsWith('.browser-profile/'))throw new Error('浏览器会话资料不通过文件工具提供');
+        if(rel==='.browser-profile'||rel.startsWith('.browser-profile/'))throw new Error('File tools cannot access browser session data');
         if(name==='file.list'){
           const entries=await readdir(target,{withFileTypes:true});const files=[];
           for(const entry of entries.filter(item=>item.name!=='.browser-profile').slice(0,300)){
@@ -143,23 +143,23 @@ export function createAgentWorker(options={}) {
           return {ok:true,output:{path:rel||'.',files,truncated:entries.length>300}};
         }
         if(name==='file.read'){
-          const details=await stat(target);if(!details.isFile()||details.size>MAX_FILE)throw new Error('只能读取不超过 1 MB 的文件');
-          const bytes=await readFile(target);if(args.encoding!=='base64'&&bytes.subarray(0,4096).includes(0))throw new Error('这是二进制文件，请指定 base64 读取');
+          const details=await stat(target);if(!details.isFile()||details.size>MAX_FILE)throw new Error('Only files of up to 1 MB can be read');
+          const bytes=await readFile(target);if(args.encoding!=='base64'&&bytes.subarray(0,4096).includes(0))throw new Error('This is a binary file. Specify base64 encoding to read it.');
           return {ok:true,output:{path:rel,content:bytes.toString(args.encoding==='base64'?'base64':'utf8'),encoding:args.encoding==='base64'?'base64':'utf8',size:bytes.length,mimeType:mime(rel)}};
         }
         if(name==='file.write'){
-          if(target===path.resolve(/*turbopackIgnore: true*/ workspace))throw new Error('不能覆盖工作区目录');
-          const bytes=Buffer.from(args.content,args.encoding==='base64'?'base64':'utf8');if(bytes.length>MAX_FILE)throw new Error('文件不能超过 1 MB');
+          if(target===path.resolve(/*turbopackIgnore: true*/ workspace))throw new Error('Cannot overwrite the workspace directory');
+          const bytes=Buffer.from(args.content,args.encoding==='base64'?'base64':'utf8');if(bytes.length>MAX_FILE)throw new Error('Files must be 1 MB or smaller');
           await mkdir(path.dirname(target),{recursive:true});await safeWorkspacePath(workspace,args.path,true);
           const file=await open(target,constants.O_CREAT|constants.O_WRONLY|constants.O_TRUNC|(constants.O_NOFOLLOW||0),0o600);
           try{await file.writeFile(bytes);await file.sync();}finally{await file.close();}
           return {ok:true,output:{path:rel,name:path.basename(rel),size:bytes.length,mimeType:mime(rel),written:true}};
         }
-          if(target===path.resolve(/*turbopackIgnore: true*/ workspace))throw new Error('不能删除工作区根目录');
+          if(target===path.resolve(/*turbopackIgnore: true*/ workspace))throw new Error('Cannot delete the workspace root');
         await rm(target,{recursive:true,force:false});return {ok:true,output:{path:rel,deleted:true}};
       }
       if(name==='shell.exec'){
-        if(process.platform==='win32')throw new Error('Shell 工具只在 Linux Docker 执行环境中提供');
+        if(process.platform==='win32')throw new Error('Shell commands require a Linux Docker execution environment');
         const cwd=await safeWorkspacePath(workspace,args.cwd||'.');
         const result=await new Promise(resolve=>{
           const child=spawn('/bin/bash',['--noprofile','--norc','-c',args.command],{cwd,detached:true,env:{PATH:'/usr/local/bin:/usr/bin:/bin',HOME:workspace,LANG:'C.UTF-8',HTTP_PROXY:process.env.HTTP_PROXY||'',HTTPS_PROXY:process.env.HTTPS_PROXY||'',http_proxy:process.env.http_proxy||'',https_proxy:process.env.https_proxy||''},stdio:['ignore','pipe','pipe']});
@@ -187,7 +187,7 @@ export function createAgentWorker(options={}) {
             const response=await p.goto(url.href,{waitUntil:'domcontentloaded',timeout});
             httpStatus=response?.status()??httpStatus;
           }catch(error){
-            const message=error instanceof Error?error.message:'网页导航失败';
+            const message=error instanceof Error?error.message:'Page navigation failed';
             failures.push({attempt,error:message,httpStatus});
             // Never retry denied/error HTTP responses, certificate errors,
             // blocked destinations, or other permanent navigation failures.
@@ -202,8 +202,8 @@ export function createAgentWorker(options={}) {
             const evidence={navigation,url:p.url(),observedAt:new Date().toISOString(),untrusted:true};
             let listings;
             try{listings=await p.evaluate(observeJobListings,{jobKeywords:args.jobKeywords,jobLocations:args.jobLocations,jobOffset:args.jobOffset});}
-            catch{return {ok:false,output:{...evidence,error:'该页面的招聘列表无法解析，请打开其他公开招聘来源'}};}
-            if(!listings)return {ok:false,output:{...evidence,error:'该页面不是可筛选的招聘 JSON 列表。普通网页请只传 url。'}};
+            catch{return {ok:false,output:{...evidence,error:'The job listings could not be parsed. Open another public recruitment source.'}};}
+            if(!listings)return {ok:false,output:{...evidence,error:'This page is not a filterable JSON job feed. Supply only url for a regular web page.'}};
             return {ok:true,output:{...evidence,...listings}};
           }
           return await observePage(navigation);
@@ -215,19 +215,19 @@ export function createAgentWorker(options={}) {
         // Invalidate references before the mutation, including error/timeout paths.
         references.clear();snapshotId='';
         try{if(name==='browser.click')await locator.click({timeout:12000});else await locator.fill(args.text,{timeout:12000});}
-        catch{return {ok:false,uncertain:true,output:'页面操作未取得完整结果。请先重新读取页面确认，不要直接重复点击。'};}
+        catch{return {ok:false,uncertain:true,output:'The page action returned no complete result. Inspect the page before clicking again.'};}
         await page.waitForLoadState('domcontentloaded',{timeout:5000}).catch(()=>undefined);
         return {ok:true,output:await snapshot()};
       }
       if(name==='browser.screenshot'){
-        if(!page||page.isClosed())throw new Error('请先打开一个网页');
+        if(!page||page.isClosed())throw new Error('Open a web page first');
         const target=await safeWorkspacePath(workspace,args.path||`artifacts/page-${randomUUID()}.png`,true);
-        if(!relative(target).startsWith('artifacts/')||path.extname(target)!=='.png')throw new Error('截图必须保存到 artifacts 下的 PNG 文件');
+        if(!relative(target).startsWith('artifacts/')||path.extname(target)!=='.png')throw new Error('Screenshots must be PNG files under artifacts');
         await mkdir(path.dirname(target),{recursive:true});await page.screenshot({path:target,fullPage:false});
         const details=await stat(target);return {ok:true,output:{path:relative(target),name:path.basename(target),size:details.size,mimeType:'image/png',url:page.url(),observedAt:new Date().toISOString()}};
       }
       throw new Error('Unsupported tool');
-    }catch(error){return {ok:false,output:error instanceof Error?error.message:'工具执行失败'};}
+    }catch(error){return {ok:false,output:error instanceof Error?error.message:'Tool execution failed'};}
   }
   return {
     execute(name,args){const result=queue.then(()=>executeNow(name,args));queue=result.catch(()=>undefined);return result;},

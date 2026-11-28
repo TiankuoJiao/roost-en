@@ -13,7 +13,7 @@ beforeEach(async()=>{
   directory=await mkdtemp(join(tmpdir(),'roost-handoff-'));
   store=await createStore({dataDir:directory});
   await seedWorkspace(store,'handoff-owner');
-  task=(await createTask(store,'handoff-owner',{roomId:'handoff-owner-welcome',content:'@文件 整理已交付的文件',requestId:'handoff-test',evaluation:true,dispatch:false})).task;
+  task=(await createTask(store,'handoff-owner',{roomId:'handoff-owner-welcome',content:'@Files Organise the files you received',requestId:'handoff-test',evaluation:true,dispatch:false})).task;
 });
 afterEach(async()=>{await store.close();await rm(directory,{recursive:true,force:true});});
 
@@ -24,47 +24,47 @@ async function transfer(current:Task,ids:string[],extraArtifacts:Artifact[]=[]){
   const [room,agents,artifacts]=await Promise.all([
     store.get<Room>('room',current.roomId,current.ownerId),store.list<Agent>('agent',current.ownerId),store.list<Artifact>('artifact',current.ownerId),
   ]);
-  return handoff(current,'handoff-owner-calendar',{summary:'请根据合法交付的文件继续处理',facts:[],artifactIds:ids},room!,agents,[...artifacts,...extraArtifacts]);
+  return handoff(current,'handoff-owner-calendar',{summary:'Continue using the files handed to you',facts:[],artifactIds:ids},room!,agents,[...artifacts,...extraArtifacts]);
 }
 
-it('不能把同一用户另一角色的历史文件冒充为当前角色可交付的文件',async()=>{
+it('prevents agents from passing another agent’s historical file as their own',async()=>{
   const privateFile=await artifact('unshared-research','handoff-owner-research');
   await store.close();store=await createStore({dataDir:directory});
   const persistedTask=(await store.get<Task>('task',task.id,task.ownerId))!;
-  await expect(transfer(persistedTask,[privateFile.id])).rejects.toThrow(/未交付|无权/);
+  await expect(transfer(persistedTask,[privateFile.id])).rejects.toThrow(/not handed|cannot be forwarded/i);
   expect((await store.get<Task>('task',task.id,task.ownerId))?.stack).toHaveLength(1);
 });
 
-it('当前角色自己创建的历史文件仍可明确交付',async()=>{
+it('allows an agent to hand off its own historical file explicitly',async()=>{
   const owned=await artifact('owned-history','handoff-owner-files');
   const next=await transfer(task,[owned.id]);
   expect(next.stack.at(-1)?.input?.artifactIds).toEqual([owned.id]);
   expect(task.stack).toHaveLength(1);
 });
 
-it('当前 frame 已合法收到的其他角色文件可以继续交付',async()=>{
+it('allows an agent to forward a file that its frame received',async()=>{
   const received=await artifact('received-file','handoff-owner-research');
-  const current=await store.put<Task>('task',{...task,stack:[{...task.stack[0],input:{summary:'已交付调研文件',facts:[],artifactIds:[received.id]}}]});
+  const current=await store.put<Task>('task',{...task,stack:[{...task.stack[0],input:{summary:'Research file delivered',facts:[],artifactIds:[received.id]}}]});
   const next=await transfer(current,[received.id]);
   expect(next.stack.at(-1)?.input?.artifactIds).toEqual([received.id]);
 });
 
-it('父 frame 持有的文件不会自动授权给未收到它的子角色',async()=>{
+it('does not grant a child access to an undelivered file held by its parent',async()=>{
   const parentFile=await artifact('parent-only','handoff-owner-research');
   const current=await store.put<Task>('task',{...task,stack:[
-    {agentId:'handoff-owner-steward',assignment:'汇总',input:{summary:'仅交付给管家',facts:[],artifactIds:[parentFile.id]}},
-    {agentId:'handoff-owner-files',assignment:'处理自己工作区内的文件'},
+    {agentId:'handoff-owner-steward',assignment:'Summary',input:{summary:'For the Coordinator only',facts:[],artifactIds:[parentFile.id]}},
+    {agentId:'handoff-owner-files',assignment:'Work only on files in your workspace'},
   ]});
-  await expect(transfer(current,[parentFile.id])).rejects.toThrow(/未交付|无权/);
+  await expect(transfer(current,[parentFile.id])).rejects.toThrow(/not handed|cannot be forwarded/i);
 });
 
-it('继承列表里的不存在 ID 不能绕过真实交付物校验',async()=>{
-  const current={...task,stack:[{...task.stack[0],input:{summary:'过期交付引用',facts:[],artifactIds:['missing-artifact']}}]};
-  await expect(transfer(current,['missing-artifact'])).rejects.toThrow(/不存在/);
+it('rejects nonexistent file IDs even if listed as inherited',async()=>{
+  const current={...task,stack:[{...task.stack[0],input:{summary:'Stale file reference',facts:[],artifactIds:['missing-artifact']}}]};
+  await expect(transfer(current,['missing-artifact'])).rejects.toThrow(/does not exist/i);
 });
 
-it('继承列表里的其他用户 ID 不能绕过归属校验',async()=>{
+it('rejects files from another owner even when listed as inherited',async()=>{
   const foreign=await artifact('foreign-artifact','handoff-owner-files','other-owner');
-  const current={...task,stack:[{...task.stack[0],input:{summary:'非法跨用户引用',facts:[],artifactIds:[foreign.id]}}]};
-  await expect(transfer(current,[foreign.id],[foreign])).rejects.toThrow(/不存在|不属于/);
+  const current={...task,stack:[{...task.stack[0],input:{summary:'Cross-owner reference',facts:[],artifactIds:[foreign.id]}}]};
+  await expect(transfer(current,[foreign.id],[foreign])).rejects.toThrow(/does not exist|another user/i);
 });

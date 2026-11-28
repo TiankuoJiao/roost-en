@@ -12,7 +12,7 @@ export async function dispatchOutbox(store:Store,ownerId:string,send=(event:{id:
     let sent=0;
     for(const record of records){
       try{await lease.assertCurrent();await send({id:record.id,name:record.name,data:record.data});await store.put('outbox',{...record,state:'sent',sentAt:new Date().toISOString(),attempts:record.attempts+1,updatedAt:new Date().toISOString()});sent++;}
-      catch{await store.put('outbox',{...record,attempts:record.attempts+1,lastError:'工作流服务暂不可用，消息已保存',updatedAt:new Date().toISOString()});break;}
+      catch{await store.put('outbox',{...record,attempts:record.attempts+1,lastError:'Workflow service unavailable. The message has been saved.',updatedAt:new Date().toISOString()});break;}
     }
     return sent;
   });

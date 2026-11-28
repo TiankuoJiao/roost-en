@@ -6,7 +6,7 @@ import { createTask } from '../lib/tasks';
 import { advanceTask } from '../lib/engine';
 import { type ActionRecord,type CalendarItem,type Store,type Task,type ToolAction } from '../lib/types';
 let store:Store,task:Task;
-beforeEach(async()=>{store=await createStore({dataDir:'memory://'});await seedWorkspace(store,'internal-test');task=(await createTask(store,'internal-test',{roomId:'internal-test-welcome',content:'@日程 安排提醒',requestId:'internal-calendar-test',evaluation:true,dispatch:false})).task;});
+beforeEach(async()=>{store=await createStore({dataDir:'memory://'});await seedWorkspace(store,'internal-test');task=(await createTask(store,'internal-test',{roomId:'internal-test-welcome',content:'@Calendar Schedule a reminder',requestId:'internal-calendar-test',evaluation:true,dispatch:false})).task;});
 afterEach(async()=>store.close());
 const action=(args:Record<string,unknown>):ToolAction=>({id:'calendar-create-action',name:'calendar.create',agentId:'internal-test-calendar',args});
 it('accepts a null optional description as an empty string and preserves the exact timezone',async()=>{
@@ -27,7 +27,7 @@ it.each([
   expect(await store.list('calendar',task.ownerId)).toEqual([]);
 });
 it('does not mislabel a rejected calendar input as an uncertain mutation in the engine',async()=>{
-  const result=await advanceTask(store,task.ownerId,task.id,{decide:async()=>({kind:'tool',message:'准备提醒',toolName:'calendar.create',argsJson:JSON.stringify({dueAt:'2099-01-01T09:00:00Z'}),targetAgentId:null,deliverable:null,wakeAt:null})});
+  const result=await advanceTask(store,task.ownerId,task.id,{decide:async()=>({kind:'tool',message:'Prepare reminder',toolName:'calendar.create',argsJson:JSON.stringify({dueAt:'2099-01-01T09:00:00Z'}),targetAgentId:null,deliverable:null,wakeAt:null})});
   expect(result.status).toBe('running');
   const records=await store.list<ActionRecord>('action',task.ownerId);expect(records).toHaveLength(1);expect(records[0].state).toBe('completed');expect(records[0].result).toMatchObject({ok:false,uncertain:false});
   expect(await store.list('calendar',task.ownerId)).toEqual([]);

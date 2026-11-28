@@ -94,7 +94,7 @@ async function setup() {
 describe('single-use skill execution', () => {
   it('executes async JSON transformations and preserves Unicode across the process boundary', async () => {
     const fixture = await setup();
-    const input = { text: '汉字🐦é'.repeat(4096), nested: [null, true, 12.25] };
+    const input = { text: 'café🐦é'.repeat(4096), nested: [null, true, 12.25] };
     const response = await fixture.execute({ script: 'export async function run(input) { return { echo: input, count: input.text.length }; }', input });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, output: { echo: input, count: input.text.length } });
@@ -113,7 +113,7 @@ describe('single-use skill execution', () => {
     expect(fixture.records[0].config.name).not.toBe(fixture.records[1].config.name);
     for (const { config, removed } of fixture.records) {
       expect(removed).toBe(true);
-      expect(config.name).toMatch(/^roost-skill-[a-f0-9-]+$/);
+      expect(config.name).toMatch(/^roost-en-skill-[a-f0-9-]+$/);
       expect(config.User).toBe('10001:10001');
       expect(config.Cmd).toEqual(['/usr/bin/timeout', '--signal=KILL', '6s', 'node', '--max-old-space-size=96', '/app/skill-runner.mjs', '--worker']);
       expect(config.Labels['roost.skill.scope']).toBe(scope);
@@ -140,7 +140,7 @@ describe('single-use skill execution', () => {
   it('sweeps only expired skills from this deployment on startup and subsequent periodic cleanup', async () => {
     const now = Date.now();
     const labels = (expiry: string, deployment = scope, managed = 'skill-once-v1') => ({
-      'roost.managed': managed, 'roost.skill.scope': deployment, 'roost.skill.expiresAt': expiry,
+      'roost-en.managed': managed, 'roost.skill.scope': deployment, 'roost.skill.expiresAt': expiry,
     });
     const rows = [
       { Id: 'expired-running', Labels: labels(String(now - 1)) },
@@ -164,14 +164,14 @@ describe('single-use skill execution', () => {
     await new Promise<void>(resolve => broker.server.listen(0, '127.0.0.1', resolve));
     cleanup.push(() => new Promise(resolve => broker.server.close(() => resolve())));
     await vi.waitFor(() => expect(removed).toEqual(['expired-running', 'expired-exited']));
-    expect(docker.listContainers).toHaveBeenCalledWith(expect.objectContaining({ all: true, filters: { label: ['roost.managed=skill-once-v1', 'roost.skill.scope=' + scope] } }));
+    expect(docker.listContainers).toHaveBeenCalledWith(expect.objectContaining({ all: true, filters: { label: ['roost-en.managed=skill-once-v1', 'roost.skill.scope=' + scope] } }));
     await broker.stopIdle(now + 60001);
     expect(removed).toEqual(['expired-running', 'expired-exited', 'active']);
   });
 
   it('retries an orphan cleanup on the periodic sweep after a transient Docker failure', async () => {
     const expiry = Date.now() - 1;
-    const labels = { 'roost.managed': 'skill-once-v1', 'roost.skill.scope': scope, 'roost.skill.expiresAt': String(expiry) };
+    const labels = { 'roost-en.managed': 'skill-once-v1', 'roost.skill.scope': scope, 'roost.skill.expiresAt': String(expiry) };
     let attempts = 0;
     const docker = {
       listContainers: async () => [{ Id: 'retry-cleanup', Labels: labels }],
@@ -290,9 +290,9 @@ describe.skipIf(!process.env.ROOST_SKILL_TEST_IMAGE)('real Docker skill isolatio
     await new Promise<void>(resolve => broker.server.listen(0, '127.0.0.1', resolve));
     cleanup.push(() => new Promise(resolve => broker.server.close(() => resolve())));
     const base = `http://127.0.0.1:${(broker.server.address() as { port: number }).port}`;
-    const before = new Set((await docker.listContainers({ all: true, filters: { label: ['roost.managed=skill-once-v1'] } })).map(row => row.Id));
+    const before = new Set((await docker.listContainers({ all: true, filters: { label: ['roost-en.managed=skill-once-v1'] } })).map(row => row.Id));
     cleanup.push(async () => {
-      const after = await docker.listContainers({ all: true, filters: { label: ['roost.managed=skill-once-v1'] } });
+      const after = await docker.listContainers({ all: true, filters: { label: ['roost-en.managed=skill-once-v1'] } });
       expect(after.filter(row => !before.has(row.Id))).toEqual([]);
     });
     return async (body: unknown) => {
@@ -304,7 +304,7 @@ describe.skipIf(!process.env.ROOST_SKILL_TEST_IMAGE)('real Docker skill isolatio
 
   it('runs Unicode JSON and enforces non-root, no network, read-only root, and no shared files or secrets', async () => {
     const execute = await realFixture();
-    const input = { name: '真实容器 🐦', values: [false, null, 42] };
+    const input = { name: 'Live container 🐦', values: [false, null, 42] };
     const result = await execute({ input, script: `
       import fs from 'node:fs/promises';
       import os from 'node:os';

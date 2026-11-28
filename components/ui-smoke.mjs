@@ -14,31 +14,41 @@ const entity = (id) => ({
 });
 const agents = [
   {
+    ...entity("agent-coordinator"),
+    name: "Coordinator",
+    slug: "steward",
+    role: "Task coordination",
+    instructions: "Delegate work and summarise results.",
+    color: "sage",
+    enabled: true,
+    tools: [],
+  },
+  {
     ...entity("agent-calendar"),
-    name: "知时",
+    name: "Calendar",
     slug: "calendar",
-    role: "日程与任务安排",
-    instructions: "安排日程",
+    role: "Scheduling and reminders",
+    instructions: "Schedule a task",
     color: "sage",
     enabled: true,
     tools: ["calendar.list", "calendar.create"],
   },
   {
     ...entity("agent-files"),
-    name: "阿卷",
+    name: "Files",
     slug: "files",
-    role: "文件整理与交付",
-    instructions: "整理文件",
+    role: "File management and delivery",
+    instructions: "Organise files",
     color: "apricot",
     enabled: true,
     tools: ["file.list", "file.read"],
   },
   {
     ...entity("agent-research"),
-    name: "远见",
+    name: "Research",
     slug: "research",
-    role: "调研与来源核对",
-    instructions: "调研资料",
+    role: "Research and source verification",
+    instructions: "Research materials",
     color: "lavender",
     enabled: true,
     tools: ["browser.open", "browser.snapshot"],
@@ -46,7 +56,7 @@ const agents = [
 ];
 const room = {
   ...entity("room-1"),
-  name: "我的日常工作",
+  name: "My workspace",
   agentIds: agents.map((a) => a.id),
   archived: false,
 };
@@ -70,7 +80,7 @@ const data = {
     redis: false,
     workflow: false,
     sandbox: false,
-    details: ["界面测试使用隔离数据，不会执行真实任务。"],
+    details: ["This test uses isolated data and does not run live tasks."],
   },
   metrics: { completedTasks: 0, manualMinutesSaved: null },
 };
@@ -84,7 +94,7 @@ const task = {
   requestId: "",
   prompt: "",
   status: "waiting_approval",
-  stack: [{ agentId: agents[1].id, assignment: "整理文件" }],
+  stack: [{ agentId: "agent-files", assignment: "Organise files" }],
   turns: 1,
   maxTurns: 32,
   cancelRequested: false,
@@ -94,15 +104,15 @@ const approval = {
   ...entity("approval-1"),
   taskId: task.id,
   roomId: room.id,
-  agentId: agents[1].id,
+  agentId: "agent-files",
   action: {
     id: "action-1",
     name: "file.delete",
     args: { path: "sample-copy.txt" },
-    agentId: agents[1].id,
+    agentId: "agent-files",
   },
   fingerprint: "fixture",
-  reason: "删除这份文件前，请确认目标。",
+  reason: "Confirm the target before deleting this file.",
   status: "pending",
 };
 let browser;
@@ -116,6 +126,7 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 const errors = [];
+let signedIn = false;
 page.on("pageerror", (error) => errors.push(error.message));
 await page.route("**/api/**", async (route) => {
   const request = route.request();
@@ -127,7 +138,12 @@ await page.route("**/api/**", async (route) => {
       contentType: "application/json",
       body: JSON.stringify(body),
     });
-  if (path === "/api/bootstrap") return json(data);
+  if (path === "/api/bootstrap") return json(signedIn ? data : { authenticated: false });
+  if (path === "/api/auth" && method === "POST") {
+    assert.equal(request.postDataJSON().password, "fixture-password");
+    signedIn = true;
+    return json({ authenticated: true });
+  }
   if (path === `/api/rooms/${room.id}/messages` && method === "GET")
     return json(messages);
   if (path === `/api/rooms/${room.id}/messages` && method === "POST") {
@@ -135,7 +151,7 @@ await page.route("**/api/**", async (route) => {
     requests.push(body);
     if (rejectFirst) {
       rejectFirst = false;
-      return json({ error: "测试连接中断，请重试。" }, 503);
+      return json({ error: "Test connection interrupted. Try again." }, 503);
     }
     task.requestId = body.requestId;
     task.prompt = body.content;
@@ -159,10 +175,10 @@ await page.route("**/api/**", async (route) => {
           ...entity("event-1"),
           taskId: task.id,
           roomId: room.id,
-          agentId: agents[1].id,
+          agentId: "agent-files",
           sequence: 1,
           type: "approval",
-          summary: "整理文件前确认删除副本",
+          summary: "Confirm deletion of a duplicate before organising the files",
           data: { path: "sample-copy.txt" },
         },
       ],
@@ -174,15 +190,15 @@ await page.route("**/api/**", async (route) => {
     task.status = "running";
     return json(approval);
   }
-  if (path === "/api/memories") return json([]);
+  if (path === "/api/memories" || path === "/api/skill-learning") return json([]);
   if (path === "/api/grants") return json([]);
   if (path === "/api/mcp") return json([]);
   if (path === "/api/files")
     return json({
       files: [
         {
-          name: "调研资料.txt",
-          path: "调研资料.txt",
+          name: "research-notes.txt",
+          path: "research-notes.txt",
           size: 420,
           isDirectory: false,
         },
@@ -191,20 +207,23 @@ await page.route("**/api/**", async (route) => {
     });
   if (path === "/api/calendar") return json([]);
   if (path === "/api/evaluations") return json([]);
-  return json({ error: `未定义的 UI fixture: ${method} ${path}` }, 404);
+  return json({ error: `Missing UI fixture: ${method} ${path}` }, 404);
 });
 
 try {
   await page.goto(`${origin}${base}`, { waitUntil: "networkidle" });
-  await page.getByRole("heading", { name: "这次，我们一起做什么？" }).waitFor();
+  assert.equal(await page.locator("html").getAttribute("lang"), "en-GB");
+  await page.getByLabel("Access password").fill("fixture-password");
+  await page.getByRole("button", { name: "Open workspace", exact: true }).click();
+  await page.getByRole("heading", { name: "What would you like to work on?" }).waitFor();
   await mkdir(".data/ui-check", { recursive: true });
   await page.screenshot({ path: ".data/ui-check/desktop.png", fullPage: true });
-  const textarea = page.getByRole("textbox", { name: "发送给助手的消息" });
-  await textarea.fill("@阿卷 整理工作空间中的文件");
-  await page.getByRole("button", { name: "发送消息", exact: true }).click();
-  await page.getByText("测试连接中断，请重试。", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "重新确认", exact: true }).click();
-  await page.getByText("这一步需要你确认", { exact: true }).waitFor();
+  const textarea = page.getByRole("textbox", { name: "Message your agents" });
+  await textarea.fill("@Files Organise the files in the workspace");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  await page.getByText("Test connection interrupted. Try again.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Check again", exact: true }).click();
+  await page.getByText("Approval required", { exact: true }).waitFor();
   assert.equal(requests.length, 2);
   assert.equal(
     requests[0].requestId,
@@ -212,41 +231,41 @@ try {
     "An uncertain send must preserve the request ID",
   );
   await page.locator('select[id^="scope-"]').selectOption("session");
-  await page.getByRole("button", { name: "允许执行", exact: true }).click();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
   await page.waitForTimeout(100);
   assert.equal(decisions[0].scope, "session");
-  const nav = page.getByRole("navigation", { name: "主要导航" });
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
   for (const [label, heading] of [
-    ["任务", "任务"],
-    ["记忆与技能", "记忆与技能"],
-    ["文件", "文件"],
-    ["日程", "日程"],
-    ["评测", "评测"],
+    ["Tasks", "Tasks"],
+    ["Memory and skills", "Memory and skills"],
+    ["Files", "Files"],
+    ["Calendar", "Calendar"],
+    ["Evaluations", "Evaluations"],
   ]) {
     await nav.getByRole("button", { name: new RegExp("^" + label) }).click();
     await page
       .getByRole("heading", { name: heading, exact: true, level: 1 })
       .waitFor();
   }
-  await page.getByRole("button", { name: "设置", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page
-    .getByRole("heading", { name: "设置", exact: true, level: 1 })
+    .getByRole("heading", { name: "Settings", exact: true, level: 1 })
     .waitFor();
-  await nav.getByRole("button", { name: "会话", exact: true }).click();
-  await page.getByRole("button", { name: "会话成员", exact: true }).click();
-  await page.getByRole("button", { name: "创建助手", exact: true }).click();
+  await nav.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.getByRole("button", { name: "Chat members", exact: true }).click();
+  await page.getByRole("button", { name: "Create agent", exact: true }).click();
   await page
-    .getByLabel("工作说明", { exact: true })
-    .fill("先检查资料，再整理结果。");
+    .getByLabel("Instructions", { exact: true })
+    .fill("Review the source files, then organise the results.");
   assert.equal(
     await page
       .locator("textarea")
       .filter({ visible: true })
       .last()
       .inputValue(),
-    "先检查资料，再整理结果。",
+    "Review the source files, then organise the results.",
   );
-  await page.getByRole("button", { name: "关闭", exact: true }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(350);
   await page.screenshot({
@@ -260,9 +279,9 @@ try {
     true,
     "Mobile layout overflow",
   );
-  await page.getByRole("button", { name: "打开导航", exact: true }).click();
-  await nav.getByRole("button", { name: "文件", exact: true }).click();
-  await page.getByText("调研资料.txt", { exact: true }).first().waitFor();
+  await page.getByRole("button", { name: "Open navigation", exact: true }).click();
+  await nav.getByRole("button", { name: "Files", exact: true }).click();
+  await page.getByText("research-notes.txt", { exact: true }).first().waitFor();
   await page.waitForTimeout(350);
   await page.screenshot({
     path: ".data/ui-check/mobile-files.png",
@@ -275,6 +294,14 @@ try {
     true,
     "Mobile files overflow",
   );
+  for (const view of ["Memory and skills", "Calendar", "Evaluations", "Tasks", "Settings"]) {
+    await page.getByRole("button", { name: "Open navigation", exact: true }).click();
+    const panel = view === "Settings" ? page.locator(".sidebar") : nav;
+    await panel.getByRole("button", { name: new RegExp("^" + view + "(?:\\s|$)") }).click();
+    await page.getByRole("heading", { name: view, level: 1, exact: true }).waitFor();
+    assert.doesNotMatch(await page.locator("main.main-content").innerText(), /\p{Script=Han}/u);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Mobile overflow in ${view}`);
+  }
   assert.deepEqual(errors, [], "Browser errors");
   console.log(
     JSON.stringify(
@@ -282,11 +309,13 @@ try {
         status: "passed",
         mode: "isolated UI fixture",
         checks: [
+          "English sign-in and page language",
           "desktop navigation",
           "send retry requestId",
           "approval scope",
           "modal focus",
           "mobile layout",
+          "English mobile navigation and page text",
           "browser errors",
         ],
         screenshots: ["desktop.png", "mobile-chat.png", "mobile-files.png"],

@@ -23,7 +23,7 @@ const values={
   OPENAI_BASE_URL:local.OPENAI_BASE_URL||'https://api.openai.com/v1',
   ROOST_MODEL:local.ROOST_MODEL||process.env.ROOST_MODEL||'gpt-4.1',
   ROOST_EMBEDDING_MODEL:local.ROOST_EMBEDDING_MODEL||'text-embedding-3-small',
-  ROOST_PUBLIC_URL:'http://127.0.0.1:3100',
+  ROOST_PUBLIC_URL:'http://127.0.0.1:3101',
   ROOST_TIMEZONE:local.ROOST_TIMEZONE||'Europe/London',
   NEXT_PUBLIC_BASE_PATH:'',
 };

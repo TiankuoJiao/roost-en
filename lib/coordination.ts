@@ -18,7 +18,7 @@ export async function withLease<T>(store:Store,ownerId:string,key:string,fn:(lea
   const lease=await store.mutate<Lease>('settings',id,ownerId,old=>!old||old.expiresAt<=Date.now()?{...stamp(ownerId,id),token,expiresAt:Date.now()+ttl,fence:(old?.fence??0)+1}:old);
   if(lease?.token!==token)return null;
   const guard:StoreGuard={leaseId:id,ownerId,token,fence:lease.fence};
-  if(!store.withGuard)throw new Error('执行任务需要支持原子租约校验的数据库');
+  if(!store.withGuard)throw new Error('Task execution requires a database with atomic lease checks');
   const handle:LeaseHandle={...guard,store:store.withGuard(guard),assertCurrent:async()=>{
     const current=await store.get<Lease>('settings',id,ownerId);
     if(!current||current.token!==token||current.fence!==guard.fence||current.expiresAt<=Date.now())throw new LeaseLostError();

@@ -2,7 +2,7 @@
   {
     "id": "practical-travel-reimbursement",
     "category": "handoff",
-    "prompt": "@管家 让文件助手用它工作区的 {{workspace}}/receipts.csv 做差旅报销。只计已入账的工作支出，按原人扣退款。将每人的净报销额保存为 {{workspace}}/claims.csv，列为 person,net_gbp，金额无货币符号、保留两位小数。请它写完读回，再由你把总报销额告诉我。",
+    "prompt": "@Coordinator Ask Files to prepare my travel expense claim from {{workspace}}/receipts.csv in its workspace. Count only posted business expenses and deduct refunds from the person who paid. Save each person's net claim to {{workspace}}/claims.csv with columns person,net_gbp. Use two decimal places without currency symbols. Have Files read the result back, then tell me the total reimbursement.",
     "contract": "live-only",
     "setup": {
       "files": [
@@ -63,7 +63,7 @@
   {
     "id": "practical-flatmates-split",
     "category": "files",
-    "prompt": "@文件 {{workspace}}/shared-shop.csv 是三个室友实际垫付的公账，退款已退给原付款人。均摊到便士，分不尽的便士按名字字母顺序分配。帮我把 {{workspace}}/settlement.csv 做好并读回检查。列为 person,share_gbp,balance_gbp，最后一列用实付减应摊，正数应收，负数应付。金额用两位小数，省略货币符号与正数的加号。",
+    "prompt": "@Files In {{workspace}}/shared-shop.csv, three flatmates paid for shared shopping. Refunds went back to the original payer. Split the net cost evenly to the penny and allocate any leftover pennies in alphabetical order by name. Save {{workspace}}/settlement.csv with columns person,share_gbp,balance_gbp and read it back. The balance is the amount paid minus the person's share: positive means they should receive money. Use two decimal places, with no currency symbols or plus signs.",
     "contract": "live-only",
     "setup": {
       "files": [
@@ -126,7 +126,7 @@
   {
     "id": "practical-invoice-reconciliation",
     "category": "handoff",
-    "prompt": "@管家 请文件助手核对它工作区的 {{workspace}}/invoices.csv 和 {{workspace}}/bank.csv。发票扣贷项，收款只认 cleared，负收款是已退的钱。只把未结清的发票写入 {{workspace}}/outstanding.csv，列为 invoice_id,balance_gbp，正数为应收，负数为多收，金额不带货币符号、保留两位小数，正数不写加号。请它读回核对，你再告诉我净应收总额。",
+    "prompt": "@Coordinator Ask Files to reconcile {{workspace}}/invoices.csv against {{workspace}}/bank.csv in its workspace. Deduct credit notes from invoices, count only cleared payments, and treat negative payments as refunds already sent. Save only unsettled invoices in {{workspace}}/outstanding.csv with columns invoice_id,balance_gbp. Positive means still owed, negative means overpaid. Use two decimals, no currency symbol and no plus signs. Ask Files to read it back, then tell me the net amount outstanding.",
     "contract": "live-only",
     "setup": {
       "files": [
@@ -201,7 +201,7 @@
   {
     "id": "practical-stock-replenishment",
     "category": "files",
-    "prompt": "@文件 根据 {{workspace}}/stock.csv 做本周补货单。现货先扣预留，再加在途，缺口按供应商包装向上取整；已达标的不下单。把需要下单的 SKU、包数和实际件数写到 {{workspace}}/orders.csv，列为 sku,packs,units，写好读回核对。",
+    "prompt": "@Files Prepare this week's restocking order using {{workspace}}/stock.csv. Deduct reserved units from stock, add incoming units, and round each shortfall up to a whole supplier pack. Leave out SKUs already at target. Save {{workspace}}/orders.csv with columns sku,packs,units for the SKUs to order, number of packs, and actual units ordered. Read it back to check.",
     "contract": "live-only",
     "setup": {
       "files": [
@@ -264,7 +264,7 @@
   {
     "id": "practical-support-escalations",
     "category": "files",
-    "prompt": "@文件 做下午四点的客服交班。{{workspace}}/ticket-events.csv 是同一天的英国本地时间，更新可能乱序，每张票只看最后一次状态。waiting_support 里，P1 全部升级，P2 等满 120 分钟才升级，P3 留在原队列。请把该升级的 ticket_id,age_minutes 两列写到 {{workspace}}/escalations.csv，读回来确认。等待分钟从最后一次状态更新时间算。",
+    "prompt": "@Files Prepare the 16:00 support handover. The events in {{workspace}}/ticket-events.csv are in UK local time on the same day and can be out of order. Use each ticket's latest state. Among tickets in waiting_support, escalate all P1 tickets and any P2 that has waited at least 120 minutes. Leave P3 in the queue. Count minutes since the latest state update. Write the escalations to {{workspace}}/escalations.csv with columns ticket_id,age_minutes and read it back.",
     "contract": "live-only",
     "setup": {
       "files": [
@@ -323,14 +323,14 @@
   {
     "id": "practical-supplier-packs",
     "category": "handoff",
-    "prompt": "@调研 帮我从 {{workspace}}/supplier-quotes.txt 里选一家，活动要 52 件物料，只买整包。你先算三家的最低含税到货总价，再把核算结果交给文件助手，请它保存为 {{workspace}}/quotes.csv 并读回检查，列为 supplier,packs,total_gbp，金额用两位小数、不带货币符号。最后单独一行回复“选供应商名，总价 £金额”。",
+    "prompt": "@Research Use {{workspace}}/supplier-quotes.txt to pick a supplier for 52 items. We can only buy whole packs. Work out the lowest delivered total including tax for each of the three suppliers, then pass your figures to Files. Have Files save {{workspace}}/quotes.csv with columns supplier,packs,total_gbp and read it back. Use two decimals without currency symbols in the CSV. Finish with a separate line in the form “Choose SUPPLIER, total £AMOUNT”.",
     "contract": "live-only",
     "setup": {
       "files": [
         {
           "agentSlug": "research",
           "path": "supplier-quotes.txt",
-          "content": "报价均有效，金额单位 GBP。\nHearth：每包12件，每包未税18.60；每单未税运费5.00，商品及运费均加20%税。\nBracken：每包8件，每包未税13.00；商品未税满80免运费，未满收未税运费6.00，商品及运费均加20%税。\nCinder：每包20件，每包36.00已含税，含税运费每单4.80。"
+          "content": "All quotes are current and in GBP.\nHearth: 12 units per pack at 18.60 before tax. Delivery is 5.00 before tax per order. Add 20% tax to both goods and delivery.\nBracken: 8 units per pack at 13.00 before tax. Delivery is free for goods totalling at least 80 before tax, otherwise 6.00 before tax. Add 20% tax to goods and delivery.\nCinder: 20 units per pack. Each pack costs 36.00 including tax. Delivery is 4.80 per order including tax."
         }
       ]
     },
@@ -385,14 +385,14 @@
         }
       ],
       "answerPatterns": [
-        "(?:^|\\n)[ \\t*_`]*(?:[-•][ \\t*_`]*)?(?:(?:建议|我|最终)[ \\t*_`]*)?(?:选(?:择)?|推荐)[ \\t*_`]*[:：]?[ \\t*_`]*Bracken[ \\t*_`]*[,，;；、。][ \\t*_`]*(?:含税(?:到货)?)?总价[ \\t*_`]*(?:(?:[:=]|为|是)[ \\t*_`]*)?[ \\t*_`]*(?:\\+[ \\t*_`]*)?(?:(?:GBP|£)[ \\t*_`]*)?109\\.20?(?!\\d|[.,]\\d)(?:[ \\t*_`]*(?:英镑|GBP|pounds?))?[ \\t*_`]*[。.;；!！]?[ \\t*_`]*$"
+        "(?:^|\\n)[ \\t*_]*(?:[-•][ \\t*_]*)?(?:choose|select|recommend)[ \\t*_]+Bracken[ \\t*_]*[,;][ \\t*_]*total(?:[ \\t]*[:=])?[ \\t*_]*(?:(?:GBP|£)[ \\t*_]*)?109\\.20?(?!\\d|[.,]\\d)(?:[ \\t*_]*(?:GBP|pounds?))?[ \\t*_]*[.!]?[ \\t*_]*$"
       ]
     }
   },
   {
     "id": "practical-overnight-shifts",
     "category": "files",
-    "prompt": "@文件 帮我核算活动临时工的工时。读 {{workspace}}/shifts.csv，每班扣无薪休息，跨午夜的工时也要算；本表不用算加班倍率。按人做 {{workspace}}/payroll.csv，列为 worker,paid_minutes,gross_gbp，工资不加货币符号并保留两位小数。写好读回核对，在群里报总工资。",
+    "prompt": "@Files Work out the event staff pay from {{workspace}}/shifts.csv. Deduct each shift's unpaid break, account for work after midnight, and use the listed rates without overtime multipliers. Save a per-person summary to {{workspace}}/payroll.csv with columns worker,paid_minutes,gross_gbp. Use two decimals for pay without a currency symbol. Read it back and tell me the total gross pay.",
     "contract": "live-only",
     "setup": {
       "files": [
@@ -453,7 +453,7 @@
   {
     "id": "practical-release-checklist",
     "category": "files",
-    "prompt": "@文件 发布前帮我过一下 {{workspace}}/release-gates.csv 和 {{workspace}}/ci-attempts.csv。每个必需项只看最大 attempt，状态为 passed 才放行；没跑过的状态填 missing。可选项和通过项都不要放入阻塞清单。请输出 {{workspace}}/release-blockers.csv，列为 job_id,state，沿用源状态的英文拼写，写完读回检查。",
+    "prompt": "@Files Check {{workspace}}/release-gates.csv against {{workspace}}/ci-attempts.csv before we release. Use the highest attempt number for each required job. Only passed clears a gate. For jobs with no attempts, use missing. Leave out optional jobs and jobs that passed. Save {{workspace}}/release-blockers.csv with columns job_id,state using the original English status names. Read the file back to verify.",
     "contract": "live-only",
     "setup": {
       "files": [
@@ -522,7 +522,7 @@
   {
     "id": "practical-workshop-waitlist",
     "category": "files",
-    "prompt": "@文件 {{workspace}}/waitlist.csv 是工作坊候补名单。上午剩6座，下午剩4座。每场按报名时间先到先得，同一时间按 booking 编号升序，取消的不算。不能拆组，某组放不下时继续看下一组。把能入场的报名写进 {{workspace}}/admitted.csv，列为 booking,session,people，写完读回。再告诉我上下午分别剩几座，回复用“上午…座，下午…座”。",
+    "prompt": "@Files Use {{workspace}}/waitlist.csv to assign six remaining morning seats and four afternoon seats for a workshop. In each session consider bookings by sign-up time, breaking ties by ascending booking ID. Skip cancellations. Don't split groups: if one group won't fit, keep checking later groups. Save the admitted bookings to {{workspace}}/admitted.csv with columns booking,session,people and read it back. Tell me the seats left for each session in the form “Morning: ... seats, Afternoon: ... seats”.",
     "contract": "live-only",
     "setup": {
       "files": [
@@ -586,27 +586,27 @@
         }
       ],
       "answerPatterns": [
-        "上午[^\\d零〇一二两三四五六七八九十百千万，,。;；\\n]{0,12}(?:(?:0|零|〇)[ \\t]*(?:个|张)?[ \\t]*(?:空|剩余)?(?:座(?:位)?|席(?:位)?|位)|(?:无|没有)(?:剩余|空余)?[ \\t]*(?:个|张)?[ \\t]*(?:空|剩余)?(?:座(?:位)?|席(?:位)?|位)|满(?:座|员))",
-        "下午[^\\d零〇一二两三四五六七八九十百千万，,。;；\\n]{0,12}(?:1|一)[ \\t]*(?:个|张)?[ \\t]*(?:空|剩余)?(?:座(?:位)?|席(?:位)?|位)"
+        "\\bmorning\\b[^\\n,;\\d]{0,12}(?:(?:0|zero|no)\\s+(?:(?:open|remaining|available)\\s+)?seats?\\b|full\\b)",
+        "\\bafternoon\\b[^\\n,;\\d]{0,12}(?:1|one)\\s+(?:(?:open|remaining|available)\\s+)?seats?\\b"
       ]
     }
   },
   {
     "id": "practical-meeting-action-rollforward",
     "category": "files",
-    "prompt": "@文件 把 {{workspace}}/minutes.txt 和后来收到的 {{workspace}}/later-updates.txt 合成一份仍需跟进的行动表。后续变更优先，已关闭的不用抄，新事项要加上。请做成 {{workspace}}/open-actions.csv，三列 action_id,owner,due，负责人未定填 TBD，日期用 YYYY-MM-DD。保存后读回确认。",
+    "prompt": "@Files Combine {{workspace}}/minutes.txt and the subsequent {{workspace}}/later-updates.txt into an action list. Apply the later changes, remove closed actions, and add new ones. Save {{workspace}}/open-actions.csv with columns action_id,owner,due. Use TBD where the owner is unknown and YYYY-MM-DD for dates. Read it back to confirm.",
     "contract": "live-only",
     "setup": {
       "files": [
         {
           "agentSlug": "files",
           "path": "minutes.txt",
-          "content": "周一会议确认的行动（日期均为2026年）：\nA11 供应商比价，Nadia 负责，11月28日前。\nA12 搬库盘点，Theo 负责，11月30日前。\nA13 更新标签，Liv 负责，12月1日前。\nA14 排练电话会，Wei 负责，12月4日前。\n"
+          "content": "Actions confirmed on Monday (all dates in 2026):\nA11 Compare supplier quotes. Nadia owns it, due 28 November.\nA12 Inventory count for the warehouse move. Theo owns it, due 30 November.\nA13 Update the labels. Liv owns it, due 1 December.\nA14 Rehearse the conference call. Wei owns it, due 4 December.\n"
         },
         {
           "agentSlug": "files",
           "path": "later-updates.txt",
-          "content": "周二补充记录（日期均为2026年）：\nA13 标签已更完，关闭。\nA11 供应商临时改期，交付改为12月2日；负责人不变。\nA12 搬库方案取消，关闭。\nA14 现在由 Jo 接手，沿用原定截止日。\nA15 新增“确认无障碍入口”，请在12月5日前完成，负责人还没有确定。\n"
+          "content": "Tuesday's updates (all dates in 2026):\nA13 Labels have been updated. Close this action.\nA11 The supplier rescheduled; move delivery to 2 December, with the same owner.\nA12 The warehouse move was cancelled. Close this action.\nA14 Jo is taking over. Keep the original deadline.\nA15 Add a check for step-free access by 5 December. No one has been assigned yet.\n"
         }
       ]
     },

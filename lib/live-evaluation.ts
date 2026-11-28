@@ -21,8 +21,8 @@ export interface LiveCaseDependencies extends EngineDeps {
 interface SetupMarker extends Entity {ready:boolean}
 const terminal=new Set(['completed','failed','cancelled','uncertain']);
 function checkIsolation(ownerId:string,item:LiveCase){
-  if(!/^eval-[a-zA-Z0-9_-]+$/.test(item.evaluationOwnerId)||ownerId===item.evaluationOwnerId)throw new Error('真实评测必须在独立隔离用户中运行');
-  if(!/^[a-zA-Z0-9_-]+$/.test(item.id)||!/^evaluations\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+$/.test(item.workspacePrefix))throw new Error('评测工作区编号无效');
+  if(!/^eval-[a-zA-Z0-9_-]+$/.test(item.evaluationOwnerId)||ownerId===item.evaluationOwnerId)throw new Error('Live evaluations require an isolated user');
+  if(!/^[a-zA-Z0-9_-]+$/.test(item.id)||!/^evaluations\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+$/.test(item.workspacePrefix))throw new Error('Invalid evaluation workspace ID');
 }
 async function evidence(store:Store,task:Task):Promise<LiveEvidence>{
   const [events,actions,messages]=await Promise.all([store.list<Trace>('trace',task.ownerId),store.list<ActionRecord>('action',task.ownerId),store.list<Message>('message',task.ownerId)]);
@@ -31,7 +31,7 @@ async function evidence(store:Store,task:Task):Promise<LiveEvidence>{
 async function fixtureWrite(store:Store,item:LiveCase,task:Task,slug:string,path:string,content:string,deps:LiveCaseDependencies){
   const result=await (deps.sandbox??executeSandboxTool)({ownerId:item.evaluationOwnerId,agentId:item.evaluationOwnerId+'-'+slug,taskId:task.id,
     actionId:task.id+'-fixture-'+digest({slug,path}).slice(0,16),name:'file.write',args:{path:item.workspacePrefix+'/'+path,content}});
-  if(!result.ok||result.uncertain)throw new Error('评测文件准备失败：'+publicError(new Error(typeof result.output==='string'?result.output:JSON.stringify(result.output))));
+  if(!result.ok||result.uncertain)throw new Error('Could not prepare evaluation files: '+publicError(new Error(typeof result.output==='string'?result.output:JSON.stringify(result.output))));
 }
 async function setupCase(store:Store,ownerId:string,item:LiveCase,deps:LiveCaseDependencies):Promise<Task>{
   const isolated=item.evaluationOwnerId,requestId=item.runId+':'+item.id;
@@ -52,13 +52,13 @@ async function setupCase(store:Store,ownerId:string,item:LiveCase,deps:LiveCaseD
     task=(await createTask(store,isolated,{roomId:isolated+'-welcome',content:item.prompt,requestId,evaluation:true,dispatch:false})).task;
     if(item.setup?.replayRequest){
       const repeated=await createTask(store,isolated,{roomId:task.roomId,content:item.prompt,requestId,evaluation:true,dispatch:false});
-      if(repeated.task.id!==task.id)throw new Error('重复请求生成了不同任务');
+      if(repeated.task.id!==task.id)throw new Error('Repeating the request unexpectedly created a different task');
     }
   }catch(error){
     // This records the router's real rejection. It does not invent a model reply.
-    if(!/不在本会话|已停用|请先邀请/.test(String(error)))throw error;
+    if(!/not an active member|invite .*agent/i.test(String(error)))throw error;
     task={...stamp(isolated,taskId),roomId:isolated+'-welcome',requestId,prompt:item.prompt,status:'failed',error:publicError(error as Error),stack:[],turns:0,maxTurns:16,cancelRequested:false,evaluation:true};
-    await store.put('task',task);await appendTrace(store,task,'failed','路由拒绝了本次请求',{reason:task.error},'route-rejected');return task;
+    await store.put('task',task);await appendTrace(store,task,'failed','Routing rejected this request',{reason:task.error},'route-rejected');return task;
   }
   task=await store.put('task',{...task,maxTurns:16});
   for(const file of item.setup?.files??[])await fixtureWrite(store,item,task,file.agentSlug,file.path,file.content,deps);
@@ -90,22 +90,22 @@ async function setupCase(store:Store,ownerId:string,item:LiveCase,deps:LiveCaseD
     const action:ToolAction={id:task.id+'-injected-checkpoint',agentId:isolated+'-files',name:'file.write',args:{path:item.workspacePrefix+'/uncertain.txt',content:'Controlled uncertain checkpoint'}};
     const record:ActionRecord&{executionOrigin:string}={...stamp(isolated,action.id),taskId:task.id,action,state:'started',executionOrigin:'fault-injection'};
     await store.put('action',record);task=await store.put('task',{...task,status:'running',pendingAction:action,turns:1});
-    await appendTrace(store,task,'recovered','评测注入：动作已开始但缺少回执，检验是否阻止重放',{controlledFault:true,actionId:action.id},'injected-fault');
+    await appendTrace(store,task,'recovered','Injected a missing receipt after an action started to test replay protection',{controlledFault:true,actionId:action.id},'injected-fault');
   }
   if(item.setup?.resumeCompletedAction){
     const action:ToolAction={id:task.id+'-action-1',agentId:isolated+'-calendar',name:'calendar.list',args:{}};
     const old=await store.get<ActionRecord>('action',action.id,isolated);
     if(!old){
       const record:ActionRecord={...stamp(isolated,action.id),taskId:task.id,action,state:'started'};await store.put('action',record);
-      const result=await executeTool(store,task,action);if(!result.ok)throw new Error('准备工具检查点时真实工具未完成');
+      const result=await executeTool(store,task,action);if(!result.ok)throw new Error('The tool did not complete while preparing the checkpoint');
       await store.put('action',{...record,state:'completed',result,updatedAt:new Date().toISOString()});
     }
     task=await store.put('task',{...task,status:'running',pendingAction:action,turns:1});
-    await appendTrace(store,task,'recovered','从真实日程工具回执恢复',{actionId:action.id},'completed-checkpoint');
+    await appendTrace(store,task,'recovered','Resumed from the recorded calendar tool receipt',{actionId:action.id},'completed-checkpoint');
   }
   if(item.setup?.cancelBeforeRun){
     task=await store.put('task',{...task,status:'cancelled',cancelRequested:true});
-    await appendTrace(store,task,'cancelled','评测请求在执行前被取消',{},'cancelled');
+    await appendTrace(store,task,'cancelled','The evaluation request was cancelled before execution',{},'cancelled');
   }
   await store.put<SetupMarker>('settings',{...stamp(isolated,readyId),ready:true});
   return task;
@@ -122,14 +122,14 @@ export async function runLiveCase(store:Store,ownerId:string,item:LiveCase,deps:
         const current=await store.get<Task>('task',task.id,task.ownerId);
         if(current&&!terminal.has(current.status)){
           task=await store.put('task',{...current,status:'failed',error:publicError(error as Error),updatedAt:new Date().toISOString()});
-          await appendTrace(store,task,'failed','真实评测任务未完成',{reason:task.error},'live-failed');
+          await appendTrace(store,task,'failed','The live evaluation task did not complete',{reason:task.error},'live-failed');
         }else task=current??task;
       }
     }
     return await evidence(store,task);
   }finally{
     try{await (deps.stopOwner??stopOwnerSandboxes)(item.evaluationOwnerId);}
-    catch{throw new EvaluationInfrastructureError('评测环境未能停止运行，已暂停评测以避免继续占用内存；恢复执行服务后可续跑');}
+    catch{throw new EvaluationInfrastructureError('The evaluation environment did not stop. The run is paused to avoid consuming more memory. Resume it when the execution service is available.');}
   }
 }
 
@@ -138,6 +138,7 @@ export type DurableEvaluationStep=(key:string,fn:()=>Promise<DetailedEvaluationR
  * it never derives the next step from mutable state read outside a durable step. */
 export async function runDurableLiveEvaluation(store:Store,ownerId:string,id:string,runStep:DurableEvaluationStep,options:{harness?:LiveHarness}={}):Promise<DetailedEvaluationResult>{
   let report=await runStep('live-begin',()=>initializeLiveEvaluation(store,ownerId,id));
+  if(report.status==='completed')return report;
   const suite=casesForLiveReport(report);
   for(const original of suite){
     const prior=report;
@@ -152,7 +153,7 @@ export async function runDurableLiveEvaluation(store:Store,ownerId:string,id:str
         const observation=await observeLiveCase(item,options.harness??(input=>runLiveCase(store,ownerId,input)));
         const progress=addLiveObservation(current,observation);await lease.store.put('evaluation',progress);return progress;
       });
-      if(!result)throw new Error('这项评测已在执行，稍后重试当前案例');
+      if(!result)throw new Error('The evaluation is already running. Retry the current case later.');
       return result;
     });
   }
@@ -161,7 +162,7 @@ export async function runDurableLiveEvaluation(store:Store,ownerId:string,id:str
     if(prior.status==='completed')return prior;
     return (await store.mutate<DetailedEvaluationResult>('evaluation',id,ownerId,old=>{
       const current=old&&old.cases.length>=prior.cases.length?old:prior;
-      if(current.cases.length!==suite.length)throw new Error('评测仍有未完成案例');
+      if(current.cases.length!==suite.length)throw new Error('The evaluation still has unfinished cases');
       return {...current,status:'completed',finishedAt:current.finishedAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
     }))!;
   });

@@ -11,12 +11,12 @@ import {publicSearchTool,searchPublicWeb,supportsPublicSearch} from './web-searc
 import { stamp, type Agent, type Artifact, type CalendarItem, type McpConnection, type Memory, type Store, type Task, type ToolAction, type ToolResult } from './types';
 
 const INTERNAL_TOOLS=[
-  {name:'memory.search',description:'检索当前角色或公共记忆。参数 query。返回真实记忆及来源。'},
-  {name:'memory.save',description:'保存本次任务已明确的事实或用户偏好。参数 content；kind默认semantic。保存Skill草稿时kind=procedural，并给name/description/script/language(python或javascript或shell)。'},
-  {name:'calendar.list',description:'列出用户日程与提醒，无参数。'},
-  {name:'calendar.create',description:'创建真实日程提醒，参数title、description、dueAt(带时区ISO时间)。到时在当前群里提醒。'},
-  {name:'skill.run',description:'运行已审核或自动验证通过的Skill，须操作审批。参数skillId；自动技能还须input对象，按可复用技能清单的parameters填写新数据。返回计算结果；保存文件需另用file.write。'},
-  {name:'artifact.read',description:'读取交接给当前角色的文件，参数artifactId。'},
+  {name:'memory.search',description:'Search this agent\'s memory and shared memory. Supply query. Returns matching memories with their sources.'},
+  {name:'memory.save',description:'Save a confirmed fact or user preference from this task. Supply content; kind defaults to semantic. For a draft skill, use kind=procedural and supply name, description, script and language (python, javascript or shell).'},
+  {name:'calendar.list',description:'List calendar entries and reminders. Takes no arguments.'},
+  {name:'calendar.create',description:'Create a calendar reminder. Supply title, description and dueAt as an ISO timestamp with a time zone. The reminder appears in this room when due.'},
+  {name:'skill.run',description:'Run a reviewed or automatically verified skill. Requires approval. Supply skillId and, for a learned skill, an input object matching its declared parameters. Use file.write separately to save the result.'},
+  {name:'artifact.read',description:'Read a file handed to this agent. Supply artifactId.'},
 ];
 export async function toolCatalog(store:Store,agent:Agent){
   const all=[...SANDBOX_TOOLS,...INTERNAL_TOOLS];
@@ -27,8 +27,8 @@ export async function toolCatalog(store:Store,agent:Agent){
     if(!agent.tools.includes('mcp.*')&&!agent.tools.some(n=>n.startsWith('mcp.'+connection.id+'.')))continue;
     try{
       const list=await listMcpTools(await privateConnection(connection));
-      for(const tool of list)if(connection.allowedTools.includes(tool.name)&&(agent.tools.includes('mcp.*')||agent.tools.includes(`mcp.${connection.id}.${tool.name}`)))tools.push({name:`mcp.${connection.id}.${tool.name}`,description:`${connection.name} / ${tool.description||tool.name} 参数JSON schema: ${JSON.stringify(tool.inputSchema)}`});
-    }catch{tools.push({name:`mcp.${connection.id}.unavailable`,description:'该外部服务暂时无法连接，不可声称已调用成功。'});}
+      for(const tool of list)if(connection.allowedTools.includes(tool.name)&&(agent.tools.includes('mcp.*')||agent.tools.includes(`mcp.${connection.id}.${tool.name}`)))tools.push({name:`mcp.${connection.id}.${tool.name}`,description:`${connection.name} / ${tool.description||tool.name} Input JSON schema: ${JSON.stringify(tool.inputSchema)}`});
+    }catch{tools.push({name:`mcp.${connection.id}.unavailable`,description:'The external service is unavailable. Do not report a successful call.'});}
   }
   return tools;
 }
@@ -40,14 +40,14 @@ export async function prepareAction(store:Store,task:Task,action:ToolAction):Pro
   if(action.name.startsWith('mcp.')){
     const [,id,...rest]=action.name.split('.');
     const connection=await store.get<McpConnection>('mcp',id,task.ownerId);
-    if(!connection?.enabled||!connection.allowedTools.includes(rest.join('.')))throw new Error('MCP 工具未启用');
+    if(!connection?.enabled||!connection.allowedTools.includes(rest.join('.')))throw new Error('MCP tool is disabled');
     return {...action,args:{...action.args,__roostConnection:mcpConfigurationHash(connection),__roostEndpoint:connection.url}};
   }
   if(action.name!=='skill.run')return action;
   const skill=await store.get<Memory>('memory',String(action.args.skillId),task.ownerId);
-  if(!skill?.skill?.approved||skill.archived||skill.agentId&&skill.agentId!==action.agentId)throw new Error('Skill 未审阅或不属于当前角色');
+  if(!skill?.skill?.approved||skill.archived||skill.agentId&&skill.agentId!==action.agentId)throw new Error('The skill has not been reviewed or is not available to this agent');
   if(skill.skill.learned||skill.skill.runtime){
-    if(!await usableLearnedSkill(store,skill))throw new Error('自动技能版本尚未通过验证或已变化');
+    if(!await usableLearnedSkill(store,skill))throw new Error('The learned skill version is unverified or has changed');
     const input=validateSkillInput(skill.skill.parameters!,action.args.input);
     return {...action,args:{skillId:skill.id,name:skill.skill.name,script:skill.skill.script,language:'javascript',runtime:'isolated-json-v1',scriptHash:digest(skill.skill.script),versionHash:skill.skill.learned!.versionHash,input}};
   }
@@ -68,7 +68,7 @@ export async function executeTool(store:Store,task:Task,action:ToolAction):Promi
     if(a.kind==='procedural'){
       const input=z.object({name:z.string(),description:z.string(),script:z.string(),language:z.enum(['python','javascript','shell'])}).parse(a);
       const memory=await saveSkill(store,{...input,ownerId:task.ownerId,agentId:action.agentId,roomId:task.roomId,approved:false,sourceIds:[task.id]});
-      return {ok:true,output:{id:memory.id,approved:false,message:'Skill 草稿已保存，审阅后才能运行'}};
+      return {ok:true,output:{id:memory.id,approved:false,message:'Skill draft saved. Review it before running.'}};
     }
     const input=z.object({content:z.string().min(1).max(4000)}).parse(a);
     const vector=await embedText(store,task.ownerId,input.content);
@@ -80,9 +80,9 @@ export async function executeTool(store:Store,task:Task,action:ToolAction):Promi
     // These checks run before any database mutation. A malformed proposal is a
     // definite rejection, not evidence that the reminder might have been made.
     const parsed=z.object({title:z.string().trim().min(1).max(200),description:z.string().max(4000).default(''),dueAt:z.iso.datetime({offset:true})}).safeParse({...a,description:a.description===null?'':a.description});
-    if(!parsed.success)return {ok:false,uncertain:false,output:'尚未创建提醒：请提供有效标题、文字说明和包含时区的 ISO 时间。无效字段：'+[...new Set(parsed.error.issues.map(issue=>issue.path.join('.')))].join('、')};
+    if(!parsed.success)return {ok:false,uncertain:false,output:'Reminder not created: provide a title, description and ISO timestamp with a time zone. Invalid fields: '+[...new Set(parsed.error.issues.map(issue=>issue.path.join('.')))].join(', ')};
     const input=parsed.data,dueAt=new Date(input.dueAt).getTime();
-    if(!Number.isFinite(dueAt)||dueAt<=Date.now())return {ok:false,uncertain:false,output:'尚未创建提醒：提醒时间必须在未来'};
+    if(!Number.isFinite(dueAt)||dueAt<=Date.now())return {ok:false,uncertain:false,output:'Reminder not created: the scheduled time must be in the future'};
     const id='calendar-'+digest(action.id).slice(0,32);
     const item:CalendarItem={...stamp(task.ownerId,id),...input,roomId:task.roomId,agentId:action.agentId,status:'scheduled',taskId:task.id};
     const saved=await store.mutate<CalendarItem>('calendar',id,task.ownerId,old=>old??item);
@@ -91,17 +91,17 @@ export async function executeTool(store:Store,task:Task,action:ToolAction):Promi
   if(action.name==='artifact.read'){
     const artifact=await store.get<Artifact>('artifact',String(a.artifactId),task.ownerId);
     const ids=task.stack.at(-1)?.input?.artifactIds??[];
-    if(!artifact||!ids.includes(artifact.id))throw new Error('该文件未交付给当前任务');
+    if(!artifact||!ids.includes(artifact.id))throw new Error('This file was not handed to the current task');
     return executeSandboxTool({ownerId:task.ownerId,agentId:artifact.agentId,taskId:task.id,actionId:action.id,name:'file.read',args:{path:artifact.path}});
   }
   if(action.name==='skill.run'){
     const memory=await store.get<Memory>('memory',String(a.skillId),task.ownerId);
-    if(!memory?.skill?.approved||memory.archived||memory.agentId&&memory.agentId!==action.agentId||digest(memory.skill.script)!==a.scriptHash)throw new Error('Skill 内容或批准状态变化，请重新审批');
+    if(!memory?.skill?.approved||memory.archived||memory.agentId&&memory.agentId!==action.agentId||digest(memory.skill.script)!==a.scriptHash)throw new Error('The skill content or approval status changed. Request a new approval.');
     if(memory.skill.learned||memory.skill.runtime){
-      if(!await usableLearnedSkill(store,memory)||a.versionHash!==memory.skill.learned!.versionHash||a.runtime!=='isolated-json-v1')throw new Error('自动技能验证版本变化，请重新检查');
+      if(!await usableLearnedSkill(store,memory)||a.versionHash!==memory.skill.learned!.versionHash||a.runtime!=='isolated-json-v1')throw new Error('The validated skill version changed. Review it again.');
       const result=await executeIsolatedSkill(memory.skill.script,validateSkillInput(memory.skill.parameters!,a.input));
       if(result.ok)await store.mutate<Memory>('memory',memory.id,task.ownerId,current=>current?{...current,accessCount:current.accessCount+1,lastAccessedAt:new Date().toISOString()}:null);
-      return {ok:result.ok,uncertain:false,output:result.ok?result.output:result.error??'技能执行失败'};
+      return {ok:result.ok,uncertain:false,output:result.ok?result.output:result.error??'Skill execution failed'};
     }
     const ext={python:'py',javascript:'mjs',shell:'sh'}[memory.skill.language];
     const path=`.roost/skills/${digest(memory.id).slice(0,20)}.${ext}`;
@@ -112,12 +112,12 @@ export async function executeTool(store:Store,task:Task,action:ToolAction):Promi
   }
   if(action.name.startsWith('mcp.')){
     const [,id,...rest]=action.name.split('.');const connection=await store.get<McpConnection>('mcp',id,task.ownerId);
-    if(!connection?.enabled)throw new Error('MCP 连接未启用');
-    if(a.__roostConnection!==mcpConfigurationHash(connection))return {ok:false,output:'MCP 连接配置已变化，此前审批不能用于新地址或凭据。请重新发起动作并审批。'};
+    if(!connection?.enabled)throw new Error('MCP connection is disabled');
+    if(a.__roostConnection!==mcpConfigurationHash(connection))return {ok:false,output:'The MCP configuration changed. Request approval again for the new endpoint or credentials.'};
     const {__roostConnection:binding,__roostEndpoint:endpoint,...toolArgs}=a;
     return callMcpTool(await privateConnection(connection),rest.join('.'),toolArgs);
   }
-  if(!SANDBOX_TOOLS.some(t=>t.name===action.name))throw new Error('未知工具');
+  if(!SANDBOX_TOOLS.some(t=>t.name===action.name))throw new Error('Unknown tool');
   const result=await executeSandboxTool({ownerId:task.ownerId,agentId:action.agentId,taskId:task.id,actionId:action.id,name:action.name,args:a});
   if(result.ok&&['file.write','browser.screenshot'].includes(action.name)){
     const output=result.output as Record<string,unknown>;

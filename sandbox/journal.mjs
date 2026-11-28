@@ -27,10 +27,10 @@ export class ActionJournal {
     const prior=await this.read(a);
     if(prior&&prior.fingerprint!==this.fingerprint(a))throw new Error('Action ID conflict: arguments changed');
     if(prior?.state==='completed')return prior.result;
-    if(prior?.state==='started'||prior?.state==='uncertain')return {ok:false,uncertain:true,output:'该动作可能已执行，尚未取得完整结果。请先核对工作区或页面，不会自动重复执行。'};
+    if(prior?.state==='started'||prior?.state==='uncertain')return {ok:false,uncertain:true,output:'This action may already have run. Check the workspace or page before repeating it.'};
     await this.markStarted(a);
     let result;
-    try{result=await fn();}catch{result={ok:false,uncertain:true,output:'执行连接中断，动作结果不明确，需要核对后继续。'};}
+    try{result=await fn();}catch{result={ok:false,uncertain:true,output:'The connection was interrupted. Verify the action outcome before continuing.'};}
     await this.save(a,{fingerprint:this.fingerprint(a),state:result.uncertain?'uncertain':'completed',result,at:new Date().toISOString()});
     return result;
   }

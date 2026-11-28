@@ -36,12 +36,12 @@ function encodeJson(value) {
 function containerConfig(image, scope, timeoutMs) {
   const hardTimeoutMs = timeoutMs + PROCESS_STARTUP_GRACE_MS;
   return {
-    name: `roost-skill-${randomUUID()}`, Image: image, User: '10001:10001', WorkingDir: '/tmp',
+    name: `roost-en-skill-${randomUUID()}`, Image: image, User: '10001:10001', WorkingDir: '/tmp',
     Entrypoint: [], Cmd: ['/usr/bin/timeout', '--signal=KILL', `${hardTimeoutMs / 1000}s`, 'node', '--max-old-space-size=96', '/app/skill-runner.mjs', '--worker'],
     AttachStdin: true, AttachStdout: true, AttachStderr: true, OpenStdin: true, StdinOnce: true, Tty: false,
     NetworkDisabled: true,
     Env: ['NODE_ENV=production', 'HOME=/tmp', 'TMPDIR=/tmp', 'ROOST_WORKSPACE='],
-    Labels: { 'roost.managed': 'skill-once-v1', 'roost.skill.scope': scope, 'roost.skill.expiresAt': String(Date.now() + hardTimeoutMs) },
+    Labels: { 'roost-en.managed': 'skill-once-v1', 'roost.skill.scope': scope, 'roost.skill.expiresAt': String(Date.now() + hardTimeoutMs) },
     HostConfig: {
       NetworkMode: 'none', Mounts: [], Privileged: false, ReadonlyRootfs: true,
       CapDrop: ['ALL'], SecurityOpt: ['no-new-privileges:true'],
@@ -70,13 +70,13 @@ function attachSkillStream(docker, container, stdin, signal) {
 // The deployment scope is derived from the broker token, never the token itself.
 // Recheck Docker's inspected labels so a stale enumeration cannot widen cleanup.
 export async function sweepExpiredSkills({ docker, scope }, now = Date.now()) {
-  const expired = labels => labels?.['roost.managed'] === 'skill-once-v1'
+  const expired = labels => labels?.['roost-en.managed'] === 'skill-once-v1'
     && labels['roost.skill.scope'] === scope
     && /^\d+$/.test(labels['roost.skill.expiresAt'] ?? '')
     && Number.isSafeInteger(Number(labels['roost.skill.expiresAt']))
     && Number(labels['roost.skill.expiresAt']) > 0
     && Number(labels['roost.skill.expiresAt']) <= now;
-  const rows = await docker.listContainers({ all: true, filters: { label: ['roost.managed=skill-once-v1', 'roost.skill.scope=' + scope] }, abortSignal: AbortSignal.timeout(3000) });
+  const rows = await docker.listContainers({ all: true, filters: { label: ['roost-en.managed=skill-once-v1', 'roost.skill.scope=' + scope] }, abortSignal: AbortSignal.timeout(3000) });
   let removed = 0;
   for (const row of rows) {
     if (!expired(row.Labels)) continue;

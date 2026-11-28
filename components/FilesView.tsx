@@ -63,7 +63,7 @@ export default function FilesView({ agents }: { agents: Agent[] }) {
   }, [agentId, path, version]);
   async function upload(file: File) {
     if (file.size > 1_000_000) {
-      setError("每个文件最多 1 MB，请缩小文件后重试。");
+      setError("The upload limit is 1 MB per file. Choose a smaller file and try again.");
       if (input.current) input.current.value = "";
       return;
     }
@@ -76,7 +76,7 @@ export default function FilesView({ agents }: { agents: Agent[] }) {
       form.append("path", path);
       form.append("file", file);
       await api("/api/files", { method: "POST", body: form, timeout: 120000 });
-      setNotice(`已上传 ${file.name}。可以在群里请这位助手处理。`);
+      setNotice(`Uploaded ${file.name}. Ask this agent to work on it in chat.`);
       setVersion((v) => v + 1);
     } catch (e) {
       setError(errorMessage(e));
@@ -92,9 +92,9 @@ export default function FilesView({ agents }: { agents: Agent[] }) {
     <div className="page-content">
       <div className="page-title">
         <div>
-          <span className="eyebrow">工作资料与交付</span>
-          <h1>文件</h1>
-          <p>每位助手都有自己的工作空间。单个上传文件最多 1 MB。</p>
+          <span className="eyebrow">Workspaces and outputs</span>
+          <h1>Files</h1>
+          <p>Each agent has its own workspace. Upload files up to 1 MB each.</p>
         </div>
         <div className="button-row">
           <button
@@ -103,7 +103,7 @@ export default function FilesView({ agents }: { agents: Agent[] }) {
             disabled={loading}
           >
             <RefreshCw size={16} className={loading ? "spin" : ""} />
-            刷新
+            Refresh
           </button>
           <button
             className="button primary"
@@ -115,7 +115,7 @@ export default function FilesView({ agents }: { agents: Agent[] }) {
             ) : (
               <Upload size={16} />
             )}
-            上传文件
+            Upload file
           </button>
           <input
             hidden
@@ -130,14 +130,14 @@ export default function FilesView({ agents }: { agents: Agent[] }) {
       </div>
       <div className="toolbar">
         <label className="inline-field">
-          工作空间
+          Workspace
           <select
             value={agentId}
             onChange={(e) => {
               setAgentId(e.target.value);
               setPath("");
             }}
-            aria-label="选择助手工作空间"
+            aria-label="Choose an agent workspace"
           >
             {agents.map((a) => (
               <option value={a.id} key={a.id}>
@@ -149,7 +149,7 @@ export default function FilesView({ agents }: { agents: Agent[] }) {
         <div className="breadcrumb">
           <button onClick={() => setPath("")}>
             <FolderOpen size={15} />
-            工作目录
+            Working directory
           </button>
           {path && (
             <>
@@ -166,13 +166,13 @@ export default function FilesView({ agents }: { agents: Agent[] }) {
         </p>
       )}
       {loading ? (
-        <Spinner label="正在读取工作空间" />
+        <Spinner label="Loading workspace" />
       ) : files.length ? (
         <div className="file-table">
           <div className="file-table-head">
-            <span>名称</span>
-            <span>大小</span>
-            <span>操作</span>
+            <span>Name</span>
+            <span>Size</span>
+            <span>Actions</span>
           </div>
           {files.map((file) => (
             <div className="file-row" key={file.path}>
@@ -197,14 +197,14 @@ export default function FilesView({ agents }: { agents: Agent[] }) {
                 </div>
               </div>
               <span className="muted small">
-                {file.isDirectory ? "文件夹" : bytes(file.size)}
+                {file.isDirectory ? "Folder" : bytes(file.size)}
               </span>
               {!file.isDirectory ? (
                 <a
                   className="icon-button"
                   href={download(file.path)}
                   download
-                  aria-label={`下载 ${file.name}`}
+                  aria-label={`Download ${file.name}`}
                 >
                   <Download size={16} />
                 </a>
@@ -217,18 +217,18 @@ export default function FilesView({ agents }: { agents: Agent[] }) {
       ) : (
         <EmptyState
           icon={<FolderOpen size={30} />}
-          title={error ? "工作空间暂时无法读取" : "这里还没有文件"}
+          title={error ? "Workspace unavailable" : "No files yet"}
         >
           {error
-            ? "恢复连接后刷新即可查看。"
-            : "上传一份资料，或让助手在任务中生成文件。"}
+            ? "Refresh when the connection is restored."
+            : "Upload a file or ask the agent to create one in a task."}
         </EmptyState>
       )}
       {artifacts.length > 0 && (
         <section className="artifact-section">
           <div className="section-heading">
-            <h2>任务交付物</h2>
-            <span className="muted small">{artifacts.length} 份</span>
+            <h2>Task outputs</h2>
+            <span className="muted small">{artifacts.length} {artifacts.length === 1 ? "file" : "files"}</span>
           </div>
           <div className="artifact-grid">
             {artifacts.map((a) => (

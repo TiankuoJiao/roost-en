@@ -10,10 +10,10 @@ beforeEach(async()=>{store=await createStore({dataDir:'memory://'});});
 afterEach(async()=>store.close());
 const item=(id:string)=>prepareLiveCase(goldenCases.find(row=>row.id===id)!,'eval-test','eval-isolated');
 const runLiveCase=(store:Store,ownerId:string,input:LiveCase,deps:LiveCaseDependencies={})=>runCase(store,ownerId,input,{stopOwner:async()=>{},...deps});
-const reply=(overrides:Partial<Decision>={}):Decision=>({kind:'reply',message:'已完成',toolName:null,argsJson:null,targetAgentId:null,deliverable:null,wakeAt:null,...overrides});
+const reply=(overrides:Partial<Decision>={}):Decision=>({kind:'reply',message:'Done',toolName:null,argsJson:null,targetAgentId:null,deliverable:null,wakeAt:null,...overrides});
 it('rejects using the real owner before creating fixtures or tasks',async()=>{
   const input={...item('route-calendar'),evaluationOwnerId:'personal'};
-  await expect(runLiveCase(store,'personal',input)).rejects.toThrow('隔离');
+  await expect(runLiveCase(store,'personal',input)).rejects.toThrow('isolated');
   expect(await store.list('agent','personal')).toEqual([]);
 });
 it('records actual route rejection without calling model or tools',async()=>{

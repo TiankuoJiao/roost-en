@@ -8,11 +8,11 @@ export function canonical(value:unknown):string {
 }
 export const digest=(value:unknown)=>createHash('sha256').update(canonical(value)).digest('hex');
 export function actionRisk(name:string,args:Record<string,unknown>):string|null {
-  if(name==='file.delete')return '删除文件需要你的授权';
-  if(name==='shell.exec'||name==='skill.run')return '运行脚本可以修改工作空间或发起网络操作，需要你的授权';
-  if(name==='browser.click'||name==='browser.type')return '操作网页控件可能提交信息或修改外部数据，需要你的授权';
-  if(name.startsWith('mcp.'))return '调用外部 MCP 工具需要你的授权';
-  if(/(?:send|delete|remove|purchase|pay|submit)/i.test(name))return '这项操作会发送信息或更改数据，需要你的授权';
+  if(name==='file.delete')return 'Deleting files requires your approval';
+  if(name==='shell.exec'||name==='skill.run')return 'Scripts can modify the workspace or access the network. Your approval is required.';
+  if(name==='browser.click'||name==='browser.type')return 'Interacting with a web page can submit information or change external data. Your approval is required.';
+  if(name.startsWith('mcp.'))return 'Calling an external MCP tool requires your approval';
+  if(/(?:send|delete|remove|purchase|pay|submit)/i.test(name))return 'This action sends information or changes data and needs your approval';
   return null;
 }
 export function actionResource(action:ToolAction):string {
@@ -35,7 +35,7 @@ export async function authorizeAction(store:Store,task:Task,action:ToolAction):P
   const id='approval-'+digest({owner:task.ownerId,actionId:action.id,revocations}).slice(0,32);
   const prior=await store.get<Approval>('approval',id,task.ownerId);
   if(prior){
-    if(prior.fingerprint!==fingerprint)throw new Error('同一动作编号的参数发生变化');
+    if(prior.fingerprint!==fingerprint)throw new Error('The arguments for this action ID have changed');
     return {allowed:false,approval:prior};
   }
   const approval:Approval={...stamp(task.ownerId,id),taskId:task.id,roomId:task.roomId,agentId:action.agentId,action,fingerprint,reason,status:'pending'};
@@ -43,12 +43,12 @@ export async function authorizeAction(store:Store,task:Task,action:ToolAction):P
   return {allowed:false,approval:saved!};
 }
 export async function decideApproval(store:Store,ownerId:string,id:string,decision:'approve'|'deny',scope:PermissionScope):Promise<Approval> {
-  if(!['approve','deny'].includes(decision)||!['once','session','permanent'].includes(scope))throw new Error('审批参数无效');
+  if(!['approve','deny'].includes(decision)||!['once','session','permanent'].includes(scope))throw new Error('Invalid approval parameters');
   const result=await store.mutate<Approval>('approval',id,ownerId,old=>{
-    if(!old)throw new Error('审批不存在');
+    if(!old)throw new Error('Approval not found');
     const status=decision==='approve'?'approved':'denied';
     if(old.status!=='pending'){
-      if(old.status!==status||old.scope!==scope)throw new Error('该审批已有决定，不能覆盖');
+      if(old.status!==status||old.scope!==scope)throw new Error('This approval already has a decision and cannot be overwritten');
       return old;
     }
     return {...old,status,scope,decidedAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
@@ -62,5 +62,5 @@ export async function decideApproval(store:Store,ownerId:string,id:string,decisi
   return result!;
 }
 export async function revokeGrant(store:Store,ownerId:string,id:string):Promise<void> {
-  await store.mutate<Grant>('grant',id,ownerId,g=>{if(!g)throw new Error('授权不存在');return {...g,revoked:true,updatedAt:new Date().toISOString()};});
+  await store.mutate<Grant>('grant',id,ownerId,g=>{if(!g)throw new Error('Grant not found');return {...g,revoked:true,updatedAt:new Date().toISOString()};});
 }

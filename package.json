@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1 --port 3100",
+    "dev": "next dev --hostname 127.0.0.1 --port 3101",
     "build": "next build",
-    "start": "next start --hostname 0.0.0.0 --port 3100",
+    "start": "next start --hostname 0.0.0.0 --port 3101",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

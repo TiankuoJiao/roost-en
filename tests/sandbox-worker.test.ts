@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createAgentWorker } from '../sandbox/worker.mjs';
 const dirs:string[]=[];
 afterEach(async()=>{for(const dir of dirs.splice(0))await rm(dir,{recursive:true,force:true});});
-async function workspace(){const dir=await mkdtemp(join(tmpdir(),'roost-worker-'));dirs.push(dir);return dir;}
+async function workspace(){const dir=await mkdtemp(join(tmpdir(),'roost-en-worker-'));dirs.push(dir);return dir;}
 describe('container worker filesystem',()=>{
   it('writes and reads actual workspace files and reports observations',async()=>{
     const root=await workspace();const worker=createAgentWorker({workspace:root});

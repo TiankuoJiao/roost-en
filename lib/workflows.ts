@@ -25,7 +25,7 @@ export const taskRunner=inngest.createFunction({
     // uniquely identified resume event; no browser or request remains open.
     if(progress.status!=='running'&&progress.status!=='queued')return progress;
   }
-  await step.run('limit',()=>failTask(ownerId,taskId,new Error('工作流达到执行步数上限，已保留任务进度')));
+  await step.run('limit',()=>failTask(ownerId,taskId,new Error('The workflow reached its step limit. Task progress was saved.')));
   return {status:'failed'};
 });
 

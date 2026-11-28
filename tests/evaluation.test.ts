@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createStore } from '../lib/store';
 import { goldenCases, liveCases, casesForLiveReport, getMetrics, runContractEvaluation, runLiveEvaluation, scoreLiveCase } from '../lib/evaluation';
@@ -64,7 +65,7 @@ describe('fixed task evaluation',()=>{
     const item=goldenCases.find(row=>row.id==='files-write-note')!;
     const record=task('fake',{ownerId:'eval-isolated',evaluation:true,result:'I wrote the file.'});
     const result=scoreLiveCase(item,{task:record,events:[],actions:[],messages:[]});
-    expect(result.passed).toBe(false);expect(result.detail).toMatch(/工具|tool/);
+    expect(result.passed).toBe(false);expect(result.detail).toMatch(/tool/);
   });
   it('distinguishes the user-supplied search marker from leaked private memory content',()=>{
     const item=goldenCases.find(row=>row.id==='memory-agent-isolation')!;
@@ -96,7 +97,7 @@ describe('fixed task evaluation',()=>{
   it('rejects a live harness that runs cases in the user’s real workspace',async()=>{
     const store=await testStore();
     const result=await runLiveEvaluation(store,'personal',async()=>({task:task('unsafe'),events:[] as Trace[],actions:[] as ActionRecord[],messages:[] as Message[]}));
-    expect(result.passed).toBe(0);expect(result.cases.every(row=>row.detail.includes('隔离'))).toBe(true);
+    expect(result.passed).toBe(0);expect(result.cases.every(row=>row.detail.includes('isolated'))).toBe(true);
   });
   it('runs all 50 engineering contracts without reporting them as live model success rates',async()=>{
     const result=await runContractEvaluation(await testStore(),'personal');
@@ -115,7 +116,7 @@ describe('fixed task evaluation',()=>{
   });
   it('keeps a previously started 50-case live evaluation pinned to its original suite',async()=>{
     const store=await testStore(), id='legacy-evaluation';
-    const oldDigest='612a820806c0b74d3b4317eb070e873cee19a5a51284022181639618badf0ea4';
+    const oldDigest=createHash('sha256').update(JSON.stringify(goldenCases)).digest('hex');
     const cases=goldenCases.slice(0,-1).map(c=>({id:c.id,category:c.category,passed:false,detail:'saved'}));
     await store.put('evaluation',{...stamp('personal',id),mode:'live',status:'running',datasetDigest:oldDigest,total:50,passed:0,cases,
       evaluationOwnerId:'eval-legacy',samples:{taskPassed:0,taskEligible:33,toolSuccesses:0,toolAttempts:0,handoffCorrect:0,handoffChecks:0}});
@@ -124,9 +125,20 @@ describe('fixed task evaluation',()=>{
     expect(invoked).toEqual([goldenCases.at(-1)!.id]);expect(result.total).toBe(50);expect(result.groups).toBeUndefined();
     expect(result.datasetDigest).toBe(oldDigest);
   });
+  it('keeps completed Chinese reports readable and refuses to resume them against English cases',async()=>{
+    const store=await testStore(),id='original-language-report';
+    const previous={...stamp('personal',id),mode:'live',status:'completed',datasetDigest:'192c47e8eabe7ee18d24254f68b8ac79df3b7d6b7eb8d1aa9ce6179cedcb07aa',total:70,passed:68,cases:[]};
+    await store.put('evaluation',previous);
+    let calls=0;
+    const harness=async()=>{calls++;throw new Error('should not run');};
+    expect(await runLiveEvaluation(store,'personal',harness,{id})).toEqual(previous);
+    await store.put('evaluation',{...previous,status:'running'});
+    await expect(runLiveEvaluation(store,'personal',harness,{id})).rejects.toThrow('dataset has changed');
+    expect(calls).toBe(0);
+  });
   it('cannot relabel a completed engineering report as a live report by reusing its id',async()=>{
     const store=await testStore();const id='evaluation-mode-test';
     await store.put('evaluation',{...stamp('personal',id),mode:'contract',status:'completed',datasetDigest:(await import('../lib/evaluation')).datasetDigest,total:50,passed:50,cases:[]});
-    await expect(runLiveEvaluation(store,'personal',async()=>{throw new Error('must not call');},{id})).rejects.toThrow(/模式|mode/);
+    await expect(runLiveEvaluation(store,'personal',async()=>{throw new Error('must not call');},{id})).rejects.toThrow(/mode/);
   });
 });

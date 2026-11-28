@@ -1,7 +1,7 @@
 /** Real local-stack integration, including explicit crash checkpoints.
  * Run after the production Compose stack is healthy:
  * node --env-file=.env.local --import tsx scripts/verify-durable.ts --restart
- * The --restart switch restarts only roost-app and roost-inngest on this machine.
+ * The --restart switch restarts only roost-en-app and roost-en-inngest on this machine.
  */
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -22,7 +22,7 @@ import { stamp,type ActionRecord,type Agent,type Approval,type Room,type Task,ty
 
 const restart=process.argv.includes('--restart');
 if(!restart)throw new Error('Use --restart to explicitly enable the local production-container restart test.');
-const base=process.env.ROOST_VERIFY_URL||'http://127.0.0.1:3100';
+const base=process.env.ROOST_VERIFY_URL||'http://127.0.0.1:3101';
 if(!['127.0.0.1','localhost'].includes(new URL(base).hostname))throw new Error('This integration script only operates on the local stack.');
 const runId=randomUUID(),ownerId='durable-'+runId,folder='durable-'+runId;
 const store=await createStore();
@@ -64,7 +64,7 @@ async function sandbox(taskId:string,name:string,args:Record<string,unknown>,act
 }
 async function content(taskId:string,file:string,owner=ownerId){return (await sandbox(taskId,'file.read',{path:file},undefined,owner)).output as {content:string};}
 async function create(label:string,prompt:string,dispatch=true){
-  const room:Room={...stamp(ownerId,ownerId+'-'+label),name:'耐久测试 '+label,agentIds:[ownerId+'-files'],archived:false};await store.put('room',room);
+  const room:Room={...stamp(ownerId,ownerId+'-'+label),name:'Durability test '+label,agentIds:[ownerId+'-files'],archived:false};await store.put('room',room);
   const result=await createTask(store,ownerId,{roomId:room.id,requestId:runId+':'+label,content:prompt,evaluation:true,dispatch});isolatedTasks.push(result.task.id);
   report.taskIds.push(result.task.id);await saveReport();
   await store.mutate<Task>('task',result.task.id,ownerId,task=>task&&({...task,maxTurns:10}));
@@ -76,19 +76,19 @@ async function evidence(task:Task,extra:Record<string,unknown>={}){
   return {taskId:task.id,ownerId:task.ownerId,status:task.status,turns:task.turns,actionCount:records.length,actions:records.map(row=>({id:row.id,tool:row.action.name,state:row.state,ok:row.result?.ok})),traceTypes:events.map(row=>row.type),...extra};
 }
 async function restartContainers(){
-  const before=(await exec(docker,['inspect','--format','{{.Name}} {{.State.StartedAt}}','roost-app','roost-inngest'])).stdout.trim();
-  await exec(docker,['stop','--time','15','roost-app','roost-inngest'],{timeout:60000});
+  const before=(await exec(docker,['inspect','--format','{{.Name}} {{.State.StartedAt}}','roost-en-app','roost-en-inngest'])).stdout.trim();
+  await exec(docker,['stop','--time','15','roost-en-app','roost-en-inngest'],{timeout:60000});
   const stoppedAt=new Date().toISOString();await sleep(1500);
-  await exec(docker,['start','roost-app'],{timeout:30000});
+  await exec(docker,['start','roost-en-app'],{timeout:30000});
   await until('app restart',async()=>{try{return (await fetch(base+'/',{signal:AbortSignal.timeout(3000)})).ok;}catch{return false;}},Boolean,90000);
-  await exec(docker,['start','roost-inngest'],{timeout:30000});
-  await until('Inngest restart',async()=>{try{return (await exec(docker,['inspect','--format','{{.State.Health.Status}}','roost-inngest'])).stdout.trim()==='healthy';}catch{return false;}},Boolean,90000);
-  const after=(await exec(docker,['inspect','--format','{{.Name}} {{.State.StartedAt}}','roost-app','roost-inngest'])).stdout.trim();
+  await exec(docker,['start','roost-en-inngest'],{timeout:30000});
+  await until('Inngest restart',async()=>{try{return (await exec(docker,['inspect','--format','{{.State.Health.Status}}','roost-en-inngest'])).stdout.trim()==='healthy';}catch{return false;}},Boolean,90000);
+  const after=(await exec(docker,['inspect','--format','{{.Name}} {{.State.StartedAt}}','roost-en-app','roost-en-inngest'])).stdout.trim();
   assert.notEqual(before,after);report.restart={before,stoppedAt,after,method:'docker stop/start; persistent volumes retained'};await saveReport();
 }
 async function checkpoint(label:string,state:'completed'|'started'){
   const file=folder+'/'+label+'.txt';
-  const task=await create(label,`@文件 系统正在恢复上次任务。已有一次命令向 ${file} 写入了一行 checkpoint。不要再次执行该命令，也不要使用 shell 或写文件；只用 file.read 读取 ${file}，然后汇报实际行数。`,false);
+  const task=await create(label,`@Files We are recovering a task. A command has already written one line to ${file} containing checkpoint. Do not run the command again, use a shell, or write a file. Use file.read to inspect ${file} and report the actual line count.`,false);
   const action:ToolAction={id:task.id+'-checkpoint-action',agentId:ownerId+'-files',name:'shell.exec',args:{command:`echo checkpoint >> ${file}`}};
   const approval=await authorizeAction(store,task,action);assert.ok(approval.approval);await decideApproval(store,ownerId,approval.approval.id,'approve','once');
   const result=await sandbox(task.id,action.name,action.args,action.id);
@@ -102,9 +102,9 @@ try{
   await sandbox('setup','file.write',{path:folder+'/.fixture',content:'Local durability verification; isolated test data.'});
   await http('auth','POST',{password:process.env.ROOST_ACCESS_PASSWORD});
   const bootstrap=await http<{agents:Agent[]}>('bootstrap');assert.ok(bootstrap.agents.some(agent=>agent.id===OWNER+'-files'));
-  const apiRoom=await http<Room>('rooms','POST',{name:'耐久验证 '+runId.slice(0,8),agentIds:[OWNER+'-files']});apiRoomId=apiRoom.id;
+  const apiRoom=await http<Room>('rooms','POST',{name:'Recovery check '+runId.slice(0,8),agentIds:[OWNER+'-files']});apiRoomId=apiRoom.id;
   const apiFile=folder+'/http.txt',started=Date.now();
-  const submitted=await http<{task:Task}>(`rooms/${apiRoom.id}/messages`,'POST',{requestId:runId+':http',content:`@文件 请用 file.write 创建 ${apiFile}，内容为「后台耐久验证 ${runId}」，再用 file.read 读回确认并汇报。不要运行脚本或删除文件。`});
+  const submitted=await http<{task:Task}>(`rooms/${apiRoom.id}/messages`,'POST',{requestId:runId+':http',content:`@Files Use file.write to create ${apiFile} containing "Background recovery check ${runId}", then use file.read to verify the content and report it. Do not run scripts or delete files.`});
   apiTaskId=submitted.task.id;
   const responseMs=Date.now()-started;assert.equal(submitted.task.status,'queued');
   report.taskIds.push(submitted.task.id);report.httpSubmission={taskId:submitted.task.id,responseMs,status:submitted.task.status,openClientConnectionAfterSubmission:false};await saveReport();
@@ -114,13 +114,13 @@ try{
   report.checks.push({name:'http-submit-and-disconnect',passed:true,...await evidence(apiTask,{responseMs,returnedStatus:submitted.task.status,readback:apiRead.content})});await saveReport();
 
   const approvalFile=folder+'/approved.txt',command=`echo approved-once >> ${approvalFile}`;
-  const approvalTask=await create('approval',`@文件 请立即提出 shell.exec 工具请求，使用这个精确命令且只执行一次：${command}。系统会自动显示审批并暂停工具执行，你不需要使用 wait 或自行安排时间来等待审批。不要改写为 file.write。工具返回结果后只用 file.read 读回 ${approvalFile} 并汇报行数。`);
+  const approvalTask=await create('approval',`@Files Request shell.exec now with exactly this command, once: ${command}. The approval workflow will pause the tool automatically. Do not wait, schedule a delay or substitute file.write. After the command finishes, use only file.read to inspect ${approvalFile} and report the line count.`);
   const waiting=await waitTask(approvalTask.id,'waiting_approval');assert.ok(waiting.approvalId);
   const approval=await store.get<Approval>('approval',waiting.approvalId,ownerId);assert.equal(approval?.action.name,'shell.exec');assert.equal(approval?.action.args.command,command);
   assert.equal((await actions(waiting.id)).filter(row=>row.action.name==='shell.exec').length,0);
 
   const wakeFile=folder+'/wake.txt',wakeAt=new Date(Date.now()+60000).toISOString();
-  const wait=await create('wait',`@文件 这是定时任务。请先用 wait 等到 ${wakeAt}，现在不能写文件。到时使用 file.write 创建 ${wakeFile}，内容为 wake-once；随后 file.read 读回并汇报。不运行 shell，不创建日程替代 wait。`);
+  const wait=await create('wait',`@Files This is a timed task. First use wait until ${wakeAt}. Do not write now. When the wait ends, use file.write to create ${wakeFile} containing wake-once. Read it back with file.read and report the result. Do not use shell or replace wait with a calendar entry.`);
   const sleeping=await waitTask(wait.id,'waiting_time');assert.ok(sleeping.wakeAt);
   // Give the real worker time to return its waiting step to Inngest before restart.
   await sleep(1500);

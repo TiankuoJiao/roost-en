@@ -51,7 +51,7 @@ export function observedWebPages(context:DecisionContext){
     const notFound=/^(?:404\b|page not found\b|page (?:does not|doesn't) exist\b|not found(?:\s*[|–—-]|$))/i;
     const consent=!!landed&&['consent.google.com','consent.youtube.com'].includes(new URL(landed).hostname);
     if(!result?.ok||result.uncertain||status>=400||notFound.test(title)||wall.test(title)||wall.test(String(page.text??'').trim().slice(0,120))||consent){
-      unavailable.set(requested,consent?'跳转到了同意页面':status>=400?'HTTP '+status:'未读到内容');
+      unavailable.set(requested,consent?'Redirected to a consent page':status>=400?'HTTP '+status:'No readable content');
       blocked.add(requested);
       if(landed)blocked.add(landed);
       for(const url of [requested,landed]){documents.delete(url);bodies.delete(url);links.delete(url);metadata.delete(url);}
@@ -153,22 +153,22 @@ function hasPhoneNumber(quote:string){
 }
 
 const venueFields=[
-  {label:'官网',field:/官网|网站|homepage|website/i,asked:/官网|网站|网址|订座|订位|预订|菜单链接|homepage|website|booking|reserv/i},
-  {label:'地址',field:/地址|位置|地点|address|location/i},
-  {label:'菜品',field:/招牌|菜品|推荐菜|菜式|代表菜|特色菜|菜肴|dishes?|signature/i},
-  {label:'特色',field:/菜系|主营|特色|经营|独立|店铺类型|商户类型|cuisine|specialt|features?|products?|independen|business.type|category/i},
-  {label:'营业时间',field:/营业时间|开放时间|hours?/i,asked:/营业|时间|几点|开门|关门|开放|open|hours/i},
-  {label:'电话',field:/电话|phone|contact/i,asked:/电话|联系|订位|phone|contact|call/i},
-  {label:'外卖',field:/外送|外卖|线上点餐|order.online|delivery/i,asked:/外卖|外送|点餐|送餐|delivery|order/i},
-  {label:'价格',field:/价格|价位|费用|price|cost/i,asked:/价|费用|人均|多少钱|预算|便宜|平价|实惠|price|cost|budget|cheap|affordable|[£$€]/i},
-  {label:'评分',field:ratingField,asked:/评分|星级|多少分|rating|stars?|review score/i},
+  {label:'Website',field:/官网|网站|homepage|website/i,asked:/官网|网站|网址|订座|订位|预订|菜单链接|homepage|website|official (?:link|url)|booking|reserv/i},
+  {label:'Address',field:/地址|位置|地点|address|location/i},
+  {label:'Dishes',field:/招牌|菜品|推荐菜|菜式|代表菜|特色菜|菜肴|dish(?:es)?|signature/i},
+  {label:'Specialty',field:/菜系|主营|特色|经营|独立|店铺类型|商户类型|cuisine|specialt|features?|products?|independen|business.type|category|relevant business feature/i},
+  {label:'Opening hours',field:/营业时间|开放时间|hours?/i,asked:/营业|时间|几点|开门|关门|开放|open|hours/i},
+  {label:'Phone',field:/电话|phone|contact/i,asked:/电话|联系|订位|phone|contact|call/i},
+  {label:'Delivery',field:/外送|外卖|线上点餐|order.online|delivery/i,asked:/外卖|外送|点餐|送餐|delivery|order/i},
+  {label:'Price',field:/价格|价位|费用|price|cost/i,asked:/价|费用|人均|多少钱|预算|便宜|平价|实惠|price|cost|budget|cheap|affordable|[£$€]/i},
+  {label:'Rating',field:ratingField,asked:/评分|星级|多少分|rating|stars?|review score/i},
 ];
 function scopedVenueFacts(facts:Fact[],request:string){
   const entities=new Map(facts.map(f=>[f.entity,f]));
   const relevant=facts.filter(f=>{
     const def=venueFields.find(item=>item.field.test(f.field));
     if(def?.asked&&!def.asked.test(request))return false;
-    if((def?.label==='特色'||def?.label==='菜品')&&f.quote){
+    if((def?.label==='Specialty'||def?.label==='Dishes')&&f.quote){
       const aliases=f.entity.split(/[（()）·]/u).map(compactName).filter(Boolean);
       const parts=f.quote.trim().split(/\s*[·|]\s*/u);
       const branding=aliases.includes(compactName(parts[0]));
@@ -178,8 +178,8 @@ function scopedVenueFacts(facts:Fact[],request:string){
   });
   for(const [entity,source] of entities){
     const labels=relevant.filter(f=>f.entity===entity).map(f=>venueFields.find(item=>item.field.test(f.field))?.label);
-    if(!labels.includes('地址'))relevant.push({...source,field:'地点',sourceUrl:null,quote:null});
-    if(!labels.includes('菜品')&&!labels.includes('特色'))relevant.push({...source,field:'符合需求的店铺特色',sourceUrl:null,quote:null});
+    if(!labels.includes('Address'))relevant.push({...source,field:'Location',sourceUrl:null,quote:null});
+    if(!labels.includes('Dishes')&&!labels.includes('Specialty'))relevant.push({...source,field:'Relevant business feature',sourceUrl:null,quote:null});
   }
   return relevant;
 }
@@ -198,11 +198,11 @@ function venueRecommendation(assignment:string,supported:Fact[],values:Map<Fact,
     if(url)entry.urls.add(url);
     if(/^(?:店名|商户名称|名称|name|business name)$/i.test(f.field))continue;
     if(value===url)continue;
-    const brief=def?.label==='特色'&&!/特色|菜系|主营|cuisine|specialt/i.test(assignment)?value.match(/^.{1,200}?[.!?。！？](?=\s|$)/u)?.[0]??value:value;
-    const label=def?.label==='电话'&&!hasPhoneNumber(value)?'联系方式':def?.label??f.field;
-    entry.lines.add(label+'：'+brief);
+    const brief=def?.label==='Specialty'&&!/特色|菜系|主营|cuisine|specialt/i.test(assignment)?value.match(/^.{1,200}?[.!?。！？](?=\s|$)/u)?.[0]??value:value;
+    const label=def?.label==='Phone'&&!hasPhoneNumber(value)?'Contact':def?.label??f.field;
+    entry.lines.add(label+': '+brief);
   }
-  return [...merchants].map(([name,entry])=>[name,...entry.lines,...[...entry.urls].map(url=>'来源：'+url)].join('\n')).join('\n\n');
+  return [...merchants].map(([name,entry])=>[name,...entry.lines,...[...entry.urls].map(url=>'Source: '+url)].join('\n')).join('\n\n');
 }
 
 // A local directory may introduce a named shop in a standalone heading and
@@ -265,9 +265,9 @@ function reservationEvidence(fact:Fact,body:string){
       if(!reservation.test(sentence))continue;
       const nearby=[...lines.slice(Math.max(0,index-2),index).filter(previous=>previous.length<=90),line].join(' ');
       if(specialAdmission.test(sentence)||specialAdmission.test(nearby)&&!generalAdmission.test(sentence))continue;
-      if(/(?:no (?:need|requirement) to|(?:do(?:es)? not|don't|doesn't) (?:need|have) to|need not)\s+(?:pre[- ]?)?book|(?:no (?:advance )?(?:booking|reservation)(?:s)? (?:is |are )?(?:required|needed|necessary)|(?:booking|reservations?) (?:is |are )?(?:not (?:required|needed|necessary)|optional))|无需(?:提前)?(?:预约|预订)|不需要(?:提前)?(?:预约|预订)/i.test(sentence))return '无需预约';
-      if(/(?:booking|reservations?).{0,45}(?:encouraged|recommended|advised)|(?:recommend|should).{0,35}(?:book|reserv)|建议(?:提前)?(?:预约|预订)/i.test(sentence))return '建议预约';
-      if(/(?:must|need to|have to|please)\s+(?:be\s+)?(?:pre[- ]?book|book.{0,55}(?:in advance|before|ticket))|(?:booking|reservations?) (?:is |are )?(?:required|essential|mandatory)|(?:pre[- ]?book|reserve).{0,40}in advance|须(?:提前)?(?:预约|预订)|需提前(?:预约|预订)/i.test(sentence))return '请提前预约';
+      if(/(?:no (?:need|requirement) to|(?:do(?:es)? not|don't|doesn't) (?:need|have) to|need not)\s+(?:pre[- ]?)?book|(?:no (?:advance )?(?:booking|reservation)(?:s)? (?:is |are )?(?:required|needed|necessary)|(?:booking|reservations?) (?:is |are )?(?:not (?:required|needed|necessary)|optional))|无需(?:提前)?(?:预约|预订)|不需要(?:提前)?(?:预约|预订)/i.test(sentence))return 'Booking not required';
+      if(/(?:booking|reservations?).{0,45}(?:encouraged|recommended|advised)|(?:recommend|should).{0,35}(?:book|reserv)|建议(?:提前)?(?:预约|预订)/i.test(sentence))return 'Booking recommended';
+      if(/(?:must|need to|have to|please)\s+(?:be\s+)?(?:pre[- ]?book|book.{0,55}(?:in advance|before|ticket))|(?:booking|reservations?) (?:is |are )?(?:required|essential|mandatory)|(?:pre[- ]?book|reserve).{0,40}in advance|须(?:提前)?(?:预约|预订)|需提前(?:预约|预订)/i.test(sentence))return 'Book in advance';
     }
   }
   return null;
@@ -305,7 +305,7 @@ function publicFactValue(fact:Fact,pages:WebPages){
 }
 
 function recoverVenueAddress(fact:Fact,pages:WebPages,policy:SourcePolicy):Fact{
-  if(policy==='exact_pages'||venueFields.find(item=>item.field.test(fact.field))?.label!=='地址'||publicFactValue(fact,pages)!==null)return fact;
+  if(policy==='exact_pages'||venueFields.find(item=>item.field.test(fact.field))?.label!=='Address'||publicFactValue(fact,pages)!==null)return fact;
   const home=pageAddress(fact.home);
   if(!home)return fact;
   const postcode=/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i;
@@ -345,7 +345,7 @@ function observedMerchantHome(entity:string,pages:WebPages){
 }
 
 function recoverIndependentBookshop(fact:Fact,pages:WebPages,policy:SourcePolicy){
-  if(policy==='exact_pages'||!/(?:符合需求的店铺特色|独立|independen)/i.test(fact.field)||publicFactValue(fact,pages)!==null)return fact;
+  if(policy==='exact_pages'||!/(?:relevant business feature|独立|independen)/i.test(fact.field)||publicFactValue(fact,pages)!==null)return fact;
   const home=pageAddress(fact.home);
   for(const [url,body] of pages.bodies){
     const own=!!home&&host(home)===host(url);
@@ -353,7 +353,7 @@ function recoverIndependentBookshop(fact:Fact,pages:WebPages,policy:SourcePolicy
     const about=own&&/^\/(?:(?:pages?\/)?about(?:-us)?\/?)?$/i.test(new URL(url).pathname)&&relevantSubject(fact,url,body.title,body.text);
     for(const line of body.text.split(/\r?\n/).map(s=>s.trim())){
       if(line.length>500||!independentBookshop.test(line))continue;
-      const candidate={...fact,field:'独立身份',sourceUrl:url,quote:line};
+      const candidate={...fact,field:'Independent status',sourceUrl:url,quote:line};
       if(shopProfileQuote(candidate,body.text)||about&&/^(?:we (?:are|run)|we['’]re|our (?:shop|bookshop|store)|我们)/i.test(line))return candidate;
     }
   }
@@ -406,22 +406,22 @@ export function checkPublicFacts(context:DecisionContext,pages:WebPages,decision
     facts=scopedVenueFacts(facts,request).map(f=>recoverVenueAddress(f,pages,policy));
     if(independentBookshop.test(request)){
       for(const [entity,source] of new Map(facts.map(f=>[f.entity,f]))){
-        if(!facts.some(f=>f.entity===entity&&(/符合需求的店铺特色|独立|independen/i.test(f.field)||independentBookshop.test(f.quote??''))))
-          facts.push({...source,field:'独立身份',sourceUrl:null,quote:null});
+        if(!facts.some(f=>f.entity===entity&&(/relevant business feature|独立|independen/i.test(f.field)||independentBookshop.test(f.quote??''))))
+          facts.push({...source,field:'Independent status',sourceUrl:null,quote:null});
       }
       facts=facts.map(f=>recoverIndependentBookshop(f,pages,policy));
     }
   }
   const ratingRequested=ratingField.test(assignment)&&!/(?:不需要|不用|不必|不要).{0,4}(?:评分|星级|评价|口碑)|(?:without|no need for) (?:a |the )?rating/i.test(assignment);
   if(ratingRequested){
-    const needed=new Map(facts.map(f=>[f.entity,{...f,field:'顾客评分',quote:null,sourceUrl:null}]));
+    const needed=new Map(facts.map(f=>[f.entity,{...f,field:'Customer rating',quote:null,sourceUrl:null}]));
     for(const f of facts)if(ratingField.test(f.field))needed.delete(f.entity);
     facts=[...facts,...needed.values()];
   }
   const bookingRequested=reservation.test(assignment)&&(generalAdmission.test(assignment)||!specialAdmission.test(assignment));
   const checkBooking=bookingRequested&&(facts.some(f=>reservation.test(f.field))||reservation.test(decision.message));
   if(checkBooking){
-    const alsoNeeded=new Map(facts.map(f=>[f.entity,{...f,field:'普通入场预约',quote:null,sourceUrl:null}]));
+    const alsoNeeded=new Map(facts.map(f=>[f.entity,{...f,field:'General admission booking',quote:null,sourceUrl:null}]));
     for(const f of facts)if(reservation.test(f.field)&&!specialAdmission.test(f.field))alsoNeeded.delete(f.entity);
     facts=[...facts,...alsoNeeded.values()];
   }
@@ -441,7 +441,7 @@ export function checkPublicFacts(context:DecisionContext,pages:WebPages,decision
     return policy!=='official_sites'||!!home&&host(home)===host(source);
   });
   const missing=facts.filter(fact=>!supported.includes(fact));
-  const verifiedLines=supported.map(f=>f.entity+' · '+f.field+'：'+values.get(f)+'（'+f.sourceUrl+'）');
+  const verifiedLines=supported.map(f=>f.entity+' · '+f.field + ': ' + values.get(f) + ' (' + f.sourceUrl + ')');
   if(checkBooking&&/官网|official.{0,20}(?:link|site)/i.test(assignment)){
     const homeLinks=new Map<string,string>();
     for(const fact of facts){
@@ -450,7 +450,7 @@ export function checkPublicFacts(context:DecisionContext,pages:WebPages,decision
       const linked=Array.from(pages.links.values()).some(anchors=>[...anchors.keys()].some(url=>host(url)===host(home)));
       if(linked||[...pages.visited].some(url=>host(url)===host(home)))homeLinks.set(fact.entity,home);
     }
-    for(const [entity,url] of homeLinks)verifiedLines.push(entity+' · 官网入口：'+url);
+    for(const [entity,url] of homeLinks)verifiedLines.push(entity+' · Official website: '+url);
   }
   if(facts.length&&!missing.length){
     // Keep the source's polarity even if the draft says the opposite. This
@@ -472,8 +472,8 @@ export function checkPublicFacts(context:DecisionContext,pages:WebPages,decision
     return ![...pages.blocked].some(address=>{const failed=new URL(address);return failed.origin===target.origin&&failed.pathname===target.pathname;});
   };
   const available=context.tools.some(tool=>tool.name==='browser.open')&&!(context.task.turns>=context.task.maxTurns-3);
-  const subjects=[...new Set(missing.map(f=>f.entity))].slice(0,3).join('、');
-  const open=(url:string):Decision=>({...decision,kind:'tool',message:subjects?'继续核实'+subjects+'的资料':'另查可核实的公开页面',toolName:'browser.open',argsJson:JSON.stringify({url})});
+  const subjects=[...new Set(missing.map(f=>f.entity))].slice(0,3).join(', ');
+  const open=(url:string):Decision=>({...decision,kind:'tool',message:subjects?'Verify information about '+subjects:'Check another public source',toolName:'browser.open',argsJson:JSON.stringify({url})});
   const linked=(url:string)=>Array.from(pages.links).some(([page,anchors])=>sameSite(page)&&anchors.has(url));
   if(simpleVenue&&available&&policy!=='exact_pages'){
     // Prefer the identified shop's own navigation to another site's directory.
@@ -527,11 +527,11 @@ export function checkPublicFacts(context:DecisionContext,pages:WebPages,decision
       }
     }
   }
-  const pending=missing.map(f=>f.entity+'的'+f.field);
+  const pending=missing.map(f=>f.entity+' — '+f.field);
   const failedSources=new Map([...pages.unavailable].map(([url,reason])=>[host(url),reason]));
-  const sourceDetails=[...failedSources].slice(0,4).map(([name,reason])=>name+'（'+reason+'）').join('、');
-  const summary=pending.length?'未确认：'+pending.join('、')+'。':
-    '还没有找到能核实本次需求的具体资料。'+(sourceDetails?'尝试过的来源包括 '+sourceDetails+'。':'');
+  const sourceDetails=[...failedSources].slice(0,4).map(([name,reason])=>name+' ('+reason+')').join(', ');
+  const summary=pending.length?'Unconfirmed: '+pending.join(', ')+'.':
+    'No source has confirmed the requested details. '+(sourceDetails?'Sources checked: '+sourceDetails+'.':'');
   // An unverified free-form draft must never reintroduce a missing booking
   // claim into the verified partial answer.
   const unverifiedContact=missing.some(f=>/电话|phone|地址|address/i.test(f.field));

@@ -10,7 +10,7 @@ export function secretKey():Promise<Buffer> {
   return secret??=(async()=>{
     if(process.env.ROOST_SECRET_KEY){
       const bytes=Buffer.from(process.env.ROOST_SECRET_KEY,'hex');
-      if(bytes.length!==32)throw new Error('ROOST_SECRET_KEY 必须是 32 字节十六进制密钥');return bytes;
+      if(bytes.length!==32)throw new Error('ROOST_SECRET_KEY must be a 32-byte hexadecimal key');return bytes;
     }
     const dir=dataDir();await mkdir(dir,{recursive:true});const file=path.join(dir,'secret.key');
     try{return Buffer.from((await readFile(file,'utf8')).trim(),'hex');}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
@@ -23,7 +23,7 @@ export async function encrypt(value:string):Promise<string> {
   return Buffer.concat([iv,cipher.update(value,'utf8'),cipher.final(),cipher.getAuthTag()]).toString('base64');
 }
 export async function decrypt(value:string):Promise<string> {
-  const bytes=Buffer.from(value,'base64');if(bytes.length<28)throw new Error('密钥记录损坏');
+  const bytes=Buffer.from(value,'base64');if(bytes.length<28)throw new Error('Corrupt secret record');
   const cipher=createDecipheriv('aes-256-gcm',await secretKey(),bytes.subarray(0,12));cipher.setAuthTag(bytes.subarray(-16));
   return Buffer.concat([cipher.update(bytes.subarray(12,-16)),cipher.final()]).toString('utf8');
 }
@@ -39,10 +39,10 @@ export async function publicSettings(store:Store,ownerId=OWNER){const s=await mo
 export async function updateSettings(store:Store,ownerId:string,input:{model?:string;baseUrl?:string;apiKey?:string;embeddingModel?:string}){
   const old=await store.get<Settings>('settings','model-'+ownerId,ownerId);const settings=await modelSettings(store,ownerId);
   const baseUrl=input.baseUrl??settings.baseUrl;
-  const url=new URL(baseUrl);if(url.protocol!=='https:'&&!(process.env.NODE_ENV!=='production'&&['localhost','127.0.0.1'].includes(url.hostname)))throw new Error('模型地址需要使用 HTTPS');
-  if(url.username||url.password||url.search||url.hash)throw new Error('模型地址不能包含账号、口令、查询参数或片段；密钥请填入专用字段');
+  const url=new URL(baseUrl);if(url.protocol!=='https:'&&!(process.env.NODE_ENV!=='production'&&['localhost','127.0.0.1'].includes(url.hostname)))throw new Error('The model endpoint must use HTTPS');
+  if(url.username||url.password||url.search||url.hash)throw new Error('The model endpoint cannot contain credentials, a query or a fragment. Use the API key field for credentials.');
   const value:Settings={...(old??stamp(ownerId,'model-'+ownerId)),model:(input.model??settings.model).trim(),baseUrl,embeddingModel:input.embeddingModel??settings.embeddingModel,encryptedKey:old?.encryptedKey,updatedAt:new Date().toISOString()};
-  if(!value.model||value.model.length>150)throw new Error('模型名称无效');
+  if(!value.model||value.model.length>150)throw new Error('Invalid model name');
   if(input.apiKey!==undefined&&input.apiKey.trim())value.encryptedKey=await encrypt(input.apiKey.trim());
   await store.put('settings',value);return publicSettings(store,ownerId);
 }

@@ -51,8 +51,8 @@ export async function api<T>(
     } catch {
       throw new ApiError(
         response.ok
-          ? "服务返回了无法识别的内容，请稍后重试。"
-          : `服务暂时不可用（${response.status}），请稍后重试。`,
+          ? "The server returned an unreadable response. Please try again."
+          : `Service unavailable (${response.status}). Please try again later.`,
         response.status,
       );
     }
@@ -66,7 +66,7 @@ export async function api<T>(
           ? error.error
           : error?.error?.message ||
             error?.message ||
-            `请求未完成（${response.status}）`;
+            `Request failed (${response.status})`;
       if (response.status === 401 && path !== "/api/auth")
         window.dispatchEvent(new Event("roost:unauthorized"));
       throw new ApiError(message, response.status);
@@ -76,10 +76,10 @@ export async function api<T>(
     if (error instanceof ApiError) throw error;
     if (error instanceof Error && error.name === "AbortError")
       throw new ApiError(
-        "连接超时。请求可能已收到，重试时会沿用原任务编号。",
+        "The connection timed out. Retrying uses the same task ID in case the server received your request.",
         0,
       );
-    throw new ApiError("暂时无法连接服务，请检查网络后重试。", 0);
+    throw new ApiError("Could not reach the server. Check your connection and try again.", 0);
   } finally {
     clearTimeout(timer);
     options.signal?.removeEventListener("abort", onAbort);
@@ -87,7 +87,7 @@ export async function api<T>(
 }
 
 export function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "操作未完成，请重试。";
+  return error instanceof Error ? error.message : "Could not complete the action. Try again.";
 }
 export function uid() {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
@@ -103,7 +103,7 @@ export function formatTime(value?: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? "—"
-    : new Intl.DateTimeFormat("zh-CN", {
+    : new Intl.DateTimeFormat("en-GB", {
         month: "2-digit",
         day: "2-digit",
         hour: "2-digit",
@@ -113,7 +113,7 @@ export function formatTime(value?: string) {
 export function rate(value: number | null | undefined) {
   return typeof value === "number" && Number.isFinite(value)
     ? `${(value * 100).toFixed(1)}%`
-    : "尚无数据";
+    : "No data";
 }
 export function bytes(value: number) {
   return value < 1024

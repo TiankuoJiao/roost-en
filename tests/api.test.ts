@@ -59,7 +59,7 @@ vi.mock("../lib/mcp", () => ({
   validateMcpUrl: (url: string) => {
     const value = new URL(url);
     if (value.protocol !== "https:" || value.hostname === "127.0.0.1")
-      throw new Error("MCP 地址无效");
+      throw new Error("Invalid MCP endpoint");
     return value;
   },
   listMcpTools: async () => [
@@ -178,7 +178,7 @@ describe("API authority and validation", () => {
   it("does not allow another owner’s agent to join a room", async () => {
     await mocks.store!.put("agent", {
       ...stamp("someone-else", "alien-agent"),
-      name: "别人的助手",
+      name: "Another agent",
       slug: "alien",
       role: "test",
       instructions: "test",
@@ -202,13 +202,13 @@ describe("API authority and validation", () => {
       message: { id: "created-message" },
     });
     const response = await call("POST", `rooms/${rooms[0].id}/messages`, {
-      content: "@文件 整理资料",
+      content: "@Files Organise the material",
       requestId: "same-request",
     });
     expect(response.status).toBe(200);
     expect(mocks.createTask).toHaveBeenCalledWith(mocks.store, owner, {
       roomId: rooms[0].id,
-      content: "@文件 整理资料",
+      content: "@Files Organise the material",
       requestId: "same-request",
     });
   });
@@ -260,7 +260,7 @@ describe("API authority and validation", () => {
   it("preserves omitted agent and MCP settings on partial updates", async () => {
     const agent = await (
       await call("POST", "agents", {
-        name: "局部修改测试",
+        name: "PatchTest",
         role: "test",
         instructions: "test",
         color: "violet",

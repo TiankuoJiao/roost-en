@@ -18,9 +18,9 @@ export function validateAction(value) {
   if(value.name==='browser.open' && (typeof a.url!=='string'||a.url.length>4096))throw new Error('Invalid browser URL');
   if(value.name==='browser.open'){
     for(const terms of [a.jobKeywords,a.jobLocations]){
-      if(terms!==undefined&&(!Array.isArray(terms)||terms.length>12||terms.some(term=>typeof term!=='string'||!term.trim()||term.length>100)))throw new Error('岗位筛选条件须为最多 12 个关键词组成的列表');
+      if(terms!==undefined&&(!Array.isArray(terms)||terms.length>12||terms.some(term=>typeof term!=='string'||!term.trim()||term.length>100)))throw new Error('Job filters must be lists containing at most 12 keywords');
     }
-    if(a.jobOffset!==undefined&&(!Number.isSafeInteger(a.jobOffset)||a.jobOffset<0))throw new Error('岗位列表起点须为非负整数');
+    if(a.jobOffset!==undefined&&(!Number.isSafeInteger(a.jobOffset)||a.jobOffset<0))throw new Error('The listing offset must be a non-negative integer');
   }
   if(['browser.click','browser.type'].includes(value.name) && (typeof a.elementId!=='string'||a.elementId.length>80))throw new Error('A current browser elementId is required');
   if(value.name==='browser.type' && (typeof a.text!=='string'||a.text.length>20000))throw new Error('Invalid input text');
@@ -29,20 +29,20 @@ export function validateAction(value) {
 export function sandboxIdentity(ownerId,agentId) {
   if(!ID.test(ownerId)||!ID.test(agentId))throw new Error('Invalid sandbox identity');
   const hash=createHash('sha256').update(JSON.stringify([ownerId,agentId])).digest('hex').slice(0,32);
-  return {name:`roost-agent-${hash}`,volume:`roost-work-${hash}`,hash};
+  return {name:`roost-en-agent-${hash}`,volume:`roost-en-work-${hash}`,hash};
 }
 export function containerConfig(ownerId,agentId,options={}) {
   const {name,volume,hash}=sandboxIdentity(ownerId,agentId);
-  const proxy=options.proxy||'http://roost-sandbox-broker:8081';
+  const proxy=options.proxy||'http://roost-en-sandbox-broker:8081';
   return {
-    name,Image:options.image||'roost-agent:0.1',User:'10001:10001',WorkingDir:'/workspace',
+    name,Image:options.image||'roost-en-agent:0.1',User:'10001:10001',WorkingDir:'/workspace',
     Cmd:['node','/app/worker.mjs'],
     Env:['NODE_ENV=production','HOME=/workspace','ROOST_WORKSPACE=/workspace',`HTTP_PROXY=${proxy}`,`HTTPS_PROXY=${proxy}`,`http_proxy=${proxy}`,`https_proxy=${proxy}`,`ROOST_EGRESS_PROXY=${proxy}`],
-    Labels:{'roost.managed':'agent-v1','roost.identity':hash,'roost.owner':ownerId,'roost.agent':agentId},
+    Labels:{'roost-en.managed':'agent-v1','roost.identity':hash,'roost.owner':ownerId,'roost.agent':agentId},
     HostConfig:{
       Privileged:false,ReadonlyRootfs:true,CapDrop:['ALL'],SecurityOpt:['no-new-privileges:true'],
       Memory:options.memoryBytes||536870912,NanoCpus:options.nanoCpus||500000000,PidsLimit:128,
-      NetworkMode:options.network||'roost-sandboxes',
+      NetworkMode:options.network||'roost-en-sandboxes',
       Mounts:[{Type:'volume',Source:volume,Target:'/workspace'}],
       Tmpfs:{'/tmp':'rw,noexec,nosuid,size=128m','/run':'rw,noexec,nosuid,size=8m'},
       ShmSize:134217728,RestartPolicy:{Name:'unless-stopped'},

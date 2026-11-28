@@ -67,7 +67,7 @@ export interface EvaluationResult extends Entity {
 export type EntityKind = 'agent'|'room'|'message'|'task'|'approval'|'grant'|'action'|'trace'|'artifact'|'memory'|'calendar'|'mcp'|'evaluation'|'outbox'|'settings'|'skill_learning';
 export interface StoreGuard {leaseId:string;ownerId:string;token:string;fence:number}
 export class LeaseLostError extends Error {
-  constructor(){super('任务已由另一执行者接管，已停止本次执行');this.name='LeaseLostError';}
+  constructor(){super('Another worker took over this task. This execution has stopped.');this.name='LeaseLostError';}
 }
 export interface Store {
   get<T extends Entity>(kind: EntityKind, id: string, ownerId: string): Promise<T|null>;

@@ -16,8 +16,8 @@ describe('owner-scoped persistent store', () => {
     await store.put('settings', { ...stamp('alice', 'shared-id'), value: 'private' });
     expect(await store.get('settings', 'shared-id', 'bob')).toBeNull();
     expect(await store.list('settings', 'bob')).toEqual([]);
-    await expect(store.put('settings', { ...stamp('bob', 'shared-id'), value: 'overwrite' })).rejects.toThrow(/owner|所有者/i);
-    await expect(store.mutate('settings', 'shared-id', 'bob', () => ({...stamp('bob', 'shared-id')}))).rejects.toThrow(/owner|所有者/i);
+    await expect(store.put('settings', { ...stamp('bob', 'shared-id'), value: 'overwrite' })).rejects.toThrow(/owner/i);
+    await expect(store.mutate('settings', 'shared-id', 'bob', () => ({...stamp('bob', 'shared-id')}))).rejects.toThrow(/owner/i);
     await store.remove('settings', 'shared-id', 'bob');
     expect((await store.get<Entity & { value: string }>('settings', 'shared-id', 'alice'))?.value).toBe('private');
   });
@@ -36,7 +36,7 @@ describe('owner-scoped persistent store', () => {
     await expect(store.mutate('settings', 'record', 'alice', () => { throw new Error('abort'); })).rejects.toThrow('abort');
     await store.mutate('settings', 'record', 'alice', () => null);
     expect((await store.get<Entity & {value: number}>('settings', 'record', 'alice'))?.value).toBe(1);
-    await expect(store.mutate('settings', 'record', 'alice', () => stamp('alice', 'different-id'))).rejects.toThrow(/identity|身份/i);
+    await expect(store.mutate('settings', 'record', 'alice', () => stamp('alice', 'different-id'))).rejects.toThrow(/identity/i);
   });
 
   it('persists data across close and reopen and orders by creation time', async () => {

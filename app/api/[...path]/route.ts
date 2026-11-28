@@ -76,7 +76,7 @@ const idSchema = z
   .string()
   .min(1)
   .max(160)
-  .regex(/^[\p{L}\p{N}_-]+$/u, "编号格式无效");
+  .regex(/^[\p{L}\p{N}_-]+$/u, "Invalid ID format");
 const toolSchema = z
   .string()
   .max(220)
@@ -85,14 +85,14 @@ const toolSchema = z
       DEFAULT_TOOLS.includes(value) ||
       value === "mcp.*" ||
       /^mcp\.[A-Za-z0-9_-]+\.[A-Za-z0-9_.-]+$/.test(value),
-    "工具名称不在允许列表中",
+    "Tool name is not on the allowlist",
   );
 const nameSchema = z
   .string()
   .trim()
   .min(1)
   .max(40)
-  .refine((value) => !/[\s@]/u.test(value), "助手名字不能包含空格或 @");
+  .refine((value) => !/[\s@]/u.test(value), "Agent names cannot contain spaces or @");
 const agentInput = z
   .object({
     name: nameSchema,
@@ -130,7 +130,7 @@ const headersSchema = z
             name,
           ),
       ),
-    "请求头包含不允许的名称或字符",
+    "A header contains an invalid name or character",
   );
 const mcpInput = z
   .object({
@@ -156,7 +156,7 @@ function parsed<T>(schema: z.ZodType<T>, value: unknown): T {
   if (!result.success)
     throw new HttpError(
       400,
-      `输入有误：${result.error.issues[0]?.message || "请检查后重试"}`,
+      `Invalid input: ${result.error.issues[0]?.message || "Check the value and try again"}`,
     );
   return result.data;
 }
@@ -171,7 +171,7 @@ async function owned<T extends Entity>(
 ): Promise<T> {
   parsed(idSchema, id);
   const value = await store.get<T>(kind, id, ownerId);
-  if (!value) throw new HttpError(404, "未找到这项资料或没有访问权限");
+  if (!value) throw new HttpError(404, "This item could not be found or you do not have access");
   return value;
 }
 async function roomMembers(
@@ -180,10 +180,10 @@ async function roomMembers(
   ids: string[],
 ): Promise<string[]> {
   const unique = [...new Set(ids)];
-  if (unique.length !== ids.length) throw new HttpError(400, "会话成员重复");
+  if (unique.length !== ids.length) throw new HttpError(400, "Room members must be unique");
   for (const id of unique) {
     const agent = await owned<Agent>(store, "agent", id, owner);
-    if (!agent.enabled) throw new HttpError(400, "不能邀请已停用的助手");
+    if (!agent.enabled) throw new HttpError(400, "Disabled agents cannot join a room");
   }
   return unique;
 }
@@ -201,7 +201,7 @@ async function reserveAgentName(
         agent.name.normalize("NFKC").toLocaleLowerCase() === normalized,
     )
   )
-    throw new HttpError(409, "已存在同名助手，请换一个名字");
+    throw new HttpError(409, "That agent name is taken. Choose another name.");
   const key = "agent-name-" + digest({ owner, name: normalized }).slice(0, 36);
   await store.mutate<Entity & { agentId: string }>(
     "settings",
@@ -209,7 +209,7 @@ async function reserveAgentName(
     owner,
     (old) => {
       if (old && old.agentId !== agentId)
-        throw new HttpError(409, "已存在同名助手");
+        throw new HttpError(409, "An agent with that name already exists");
       return old ?? { ...stamp(owner, key), agentId };
     },
   );
@@ -229,11 +229,11 @@ function safeMcp(value: StoredMcp) {
   };
 }
 function safeData(value: unknown, depth = 0): unknown {
-  if (depth > 12) return "[内容过深]";
+  if (depth > 12) return "[Nesting limit reached]";
   if (typeof value === "string")
     return value.replace(
       /(?:\bsk-[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9_.-]+)/g,
-      "[已隐藏密钥]",
+      "[Secret redacted]",
     );
   if (Array.isArray(value))
     return value.map((item) => safeData(item, depth + 1));
@@ -244,7 +244,7 @@ function safeData(value: unknown, depth = 0): unknown {
         /^(?:apiKey|encryptedKey|encryptedHeaders|password|authorization|secret|token)$/i.test(
           key,
         )
-          ? "[已隐藏]"
+          ? "[Redacted]"
           : safeData(item, depth + 1),
       ]),
     );
@@ -259,14 +259,14 @@ function relativePath(value: string): string {
     /^[A-Za-z]:/.test(value) ||
     value.split("/").includes("..")
   )
-    throw new HttpError(400, "文件路径必须位于助手工作目录内");
+    throw new HttpError(400, "The file path must be inside the agent workspace");
   return value.replace(/^\.\//, "").replace(/\/$/, "") || ".";
 }
 function cookie(value: string, request: Request, expired = false) {
   const publicUrl = new URL(process.env.ROOST_PUBLIC_URL || request.url);
   const secure = publicUrl.protocol === "https:";
   if (process.env.NODE_ENV === "production" && !secure && !["localhost", "127.0.0.1", "[::1]"].includes(publicUrl.hostname))
-    throw new HttpError(503, "公网访问需要配置 HTTPS 地址");
+    throw new HttpError(503, "Configure an HTTPS address for public access");
   const path = process.env.NEXT_PUBLIC_BASE_PATH || "/";
   return `${COOKIE}=${value}; Path=${path}; HttpOnly; SameSite=Lax; Max-Age=${expired ? 0 : 7 * 86400}${secure ? "; Secure" : ""}`;
 }
@@ -279,7 +279,7 @@ async function authenticateRoute(request: Request): Promise<Response> {
         z.object({ password: z.string().min(1).max(1024) }).strict(),
       );
       const expected = process.env.ROOST_ACCESS_PASSWORD;
-      if (!expected) throw new HttpError(503, "尚未设置访问口令，请先配置服务");
+      if (!expected) throw new HttpError(503, "Set an access password before signing in");
       const store = await getStore();
       const rateId = "login-rate-" + OWNER;
       const rate = await store.mutate<
@@ -291,11 +291,11 @@ async function authenticateRoute(request: Request): Promise<Response> {
             ? old
             : { ...stamp(OWNER, rateId), count: 0, window: now };
         if (current.count >= 30)
-          throw new HttpError(429, "登录尝试过于频繁，请稍后再试");
+          throw new HttpError(429, "Too many sign-in attempts. Try again later.");
         return { ...current, count: current.count + 1, updatedAt: changed() };
       });
       if (!equalSecret(value.password, expected))
-        throw new HttpError(401, "访问口令不正确");
+        throw new HttpError(401, "Incorrect access password");
       await store.mutate<Entity & { count: number; window: number }>(
         "settings",
         rateId,
@@ -328,11 +328,11 @@ async function authenticateRoute(request: Request): Promise<Response> {
         },
       );
     }
-    throw new HttpError(405, "不支持该操作");
+    throw new HttpError(405, "Unsupported operation");
   } catch (error) {
     const status = error instanceof HttpError ? error.status : 400;
     return Response.json(
-      { error: error instanceof HttpError ? error.message : "登录请求未完成" },
+      { error: error instanceof HttpError ? error.message : "Sign-in request did not complete" },
       { status, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -340,9 +340,9 @@ async function authenticateRoute(request: Request): Promise<Response> {
 
 async function readUpload(request: Request) {
   const declared = Number(request.headers.get("content-length") || 0);
-  if (declared > 1_150_000) throw new HttpError(413, "文件不能超过 1 MB");
+  if (declared > 1_150_000) throw new HttpError(413, "Files must be 1 MB or smaller");
   const reader = request.body?.getReader();
-  if (!reader) throw new HttpError(400, "没有收到文件");
+  if (!reader) throw new HttpError(400, "No file was received");
   const chunks: Uint8Array[] = [];
   let size = 0;
   try {
@@ -352,7 +352,7 @@ async function readUpload(request: Request) {
       size += result.value.length;
       if (size > 1_150_000) {
         await reader.cancel();
-        throw new HttpError(413, "文件不能超过 1 MB");
+        throw new HttpError(413, "Files must be 1 MB or smaller");
       }
       chunks.push(result.value);
     }
@@ -366,7 +366,7 @@ async function readUpload(request: Request) {
   try {
     return await temporary.formData();
   } catch {
-    throw new HttpError(400, "上传内容格式无效");
+    throw new HttpError(400, "Invalid upload format");
   }
 }
 
@@ -435,7 +435,7 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
           }).slice(0, 32);
         await reserveAgentName(store, owner, value.name, agentId);
         return store.mutate<Agent>("agent", agentId, owner, (old) => {
-          if (old) throw new HttpError(409, "已存在同名助手");
+          if (old) throw new HttpError(409, "An agent with that name already exists");
           return {
             ...stamp(owner, agentId),
             ...value,
@@ -462,7 +462,7 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
         const existing = await owned<Agent>(store, "agent", id, owner);
         if (value.name) await reserveAgentName(store, owner, value.name, id);
         return store.mutate<Agent>("agent", id, owner, (old) => {
-          if (!old) throw new HttpError(404, "助手不存在");
+          if (!old) throw new HttpError(404, "Agent not found");
           return {
             ...old,
             ...value,
@@ -499,7 +499,7 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
         await owned<Room>(store, "room", id, owner);
         if (value.agentIds) await roomMembers(store, owner, value.agentIds);
         return store.mutate<Room>("room", id, owner, (old) => {
-          if (!old) throw new HttpError(404, "会话不存在");
+          if (!old) throw new HttpError(404, "Room not found");
           return { ...old, ...value, updatedAt: changed() };
         });
       }
@@ -513,7 +513,7 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
               .slice(-1000),
           );
         if (method === "POST") {
-          if (room.archived) throw new HttpError(409, "会话已归档");
+          if (room.archived) throw new HttpError(409, "This room is archived");
           const value = await input(request, messageInput);
           return createTask(store, owner, { roomId: id, ...value });
         }
@@ -542,11 +542,11 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
         );
         if (value.action === "feedback") {
           if (value.manualMinutes === undefined)
-            throw new HttpError(400, "请填写预计手动用时");
+            throw new HttpError(400, "Enter the estimated time to complete the task manually");
           return store.mutate<Task>("task", id, owner, (old) => {
-            if (!old) throw new HttpError(404, "任务不存在");
+            if (!old) throw new HttpError(404, "Task not found");
             if (old.status !== "completed" || old.evaluation)
-              throw new HttpError(409, "只能记录已经完成的日常任务");
+              throw new HttpError(409, "Only completed everyday tasks can be recorded");
             return {
               ...old,
               manualMinutes: value.manualMinutes,
@@ -556,7 +556,7 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
         }
         if (value.action === "cancel") return cancelTask(store, owner, id);
         if (value.action === "retry") return retryTask(store, owner, id);
-        if (!value.result) throw new HttpError(400, "请填写已经核对的实际结果");
+        if (!value.result) throw new HttpError(400, "Enter the outcome you verified");
         return reconcileTask(store, owner, id, value.result);
       }
     }
@@ -624,7 +624,7 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
         );
         const kind = url.searchParams.get("kind");
         if (kind && !["episodic", "semantic", "procedural"].includes(kind))
-          throw new HttpError(400, "记忆类型无效");
+          throw new HttpError(400, "Invalid memory type");
         let rows: Memory[];
         if (query) {
           let vector: {} = {};
@@ -706,26 +706,26 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
               expectedUpdatedAt: z.string().min(1),
             })
             .strict()
-            .refine((value) => Object.keys(value).some((key) => key !== "expectedUpdatedAt"), "请选择要更新的内容"),
+            .refine((value) => Object.keys(value).some((key) => key !== "expectedUpdatedAt"), "Select a field to update"),
         );
         await owned<Memory>(store, "memory", id, owner);
         return store.mutate<Memory>("memory", id, owner, (old) => {
           if (!old?.skill || old.kind !== "procedural")
-            throw new HttpError(400, "这条记忆不是技能脚本");
+            throw new HttpError(400, "This memory does not contain a skill script");
           if (old.updatedAt !== value.expectedUpdatedAt)
-            throw new HttpError(409, "脚本已更新，请重新查看后再确认");
+            throw new HttpError(409, "The script has changed. Review it again before confirming.");
           const { expectedUpdatedAt: _, approved, ...edits } = value;
           const skill = { ...old.skill, ...edits };
           const edited = Object.keys(edits).some((key) =>
             JSON.stringify(edits[key as keyof typeof edits]) !== JSON.stringify(old.skill![key as keyof typeof edits]));
           if (approved === true && edited)
-            throw new HttpError(409, "请先保存修改，再重新检查这个版本");
+            throw new HttpError(409, "Save your changes before reviewing this version");
           if (approved === true && skill.learned && (
             skill.runtime !== "isolated-json-v1" || skill.language !== "javascript" ||
             !skill.parameters || !skill.inputDescription || !skill.outputDescription ||
             skillVersionHash({ script: skill.script, parameters: skill.parameters, inputDescription: skill.inputDescription, outputDescription: skill.outputDescription }) !== skill.learned.versionHash
           ))
-            throw new HttpError(409, "技能内容已变化，需要重新通过自动验证");
+            throw new HttpError(409, "The skill has changed and must pass automatic validation again");
           return {
             ...old,
             skill: { ...skill, approved: edited ? false : approved ?? old.skill.approved },
@@ -751,9 +751,9 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
           !agent.enabled ||
           !room.agentIds.includes(agent.id)
         )
-          throw new HttpError(400, "请从会话中选择一位可用助手");
+          throw new HttpError(400, "Select an active agent from the room");
         if (new Date(value.dueAt).getTime() <= Date.now())
-          throw new HttpError(400, "执行时间必须在未来");
+          throw new HttpError(400, "The scheduled time must be in the future");
         return store.put("calendar", {
           ...stamp(owner, randomUUID()),
           ...value,
@@ -763,11 +763,11 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
       if (id && method === "DELETE") {
         await owned<CalendarItem>(store, "calendar", id, owner);
         return store.mutate<CalendarItem>("calendar", id, owner, (old) => {
-          if (!old) throw new HttpError(404, "日程不存在");
+          if (!old) throw new HttpError(404, "Calendar entry not found");
           if (old.status === "completed")
             throw new HttpError(
               409,
-              "日程已经触发，请到任务中查看或停止后续步骤",
+              "This reminder has already fired. Open the task to review or stop remaining steps.",
             );
           return { ...old, status: "cancelled", updatedAt: changed() };
         });
@@ -867,7 +867,7 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
             503,
             typeof result.output === "string"
               ? result.output
-              : "文件暂时无法读取",
+              : "The file is temporarily unavailable",
           );
         if (id === "download") {
           const output = parsed(
@@ -916,13 +916,13 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
         const path = relativePath(String(form.get("path") || "."));
         const file = form.get("file");
         if (!(file instanceof File) || !file.name || file.size > 1_000_000)
-          throw new HttpError(413, "请选择不超过 1 MB 的文件");
+          throw new HttpError(413, "Select a file of 1 MB or less");
         if (
           /[\\/\0]/.test(file.name) ||
           file.name === "." ||
           file.name === ".."
         )
-          throw new HttpError(400, "文件名无效");
+          throw new HttpError(400, "Invalid file name");
         const bytes = Buffer.from(await file.arrayBuffer());
         const hash = digest({
           owner,
@@ -961,7 +961,7 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
             result.uncertain ? 409 : 503,
             typeof result.output === "string"
               ? result.output
-              : "文件上传尚未确认，请查看工作目录",
+              : "Upload not confirmed. Check the agent workspace.",
           );
         return store.put("artifact", {
           ...stamp(owner, artifactId),
@@ -984,7 +984,7 @@ async function dispatch(request: Request, context: Context): Promise<Response> {
         return queueEvaluation(store, owner, value.mode);
       }
     }
-    throw new HttpError(404, "没有找到这个接口");
+    throw new HttpError(404, "Endpoint not found");
   });
 }
 

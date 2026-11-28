@@ -37,33 +37,33 @@ async function message(store:Store,task:Task,id:string,role:Message['role'],cont
 }
 async function completeAction(store:Store,task:Task,record:ActionRecord,result:ToolResult):Promise<Task>{
   const completed=await store.mutate<ActionRecord>('action',record.id,task.ownerId,current=>{
-    if(!current||current.taskId!==task.id)throw new Error('动作记录与任务不匹配');
+    if(!current||current.taskId!==task.id)throw new Error('Action record does not match the task');
     if(current.state==='completed'&&current.result)return current;
     if(current.claimToken!==record.claimToken||current.state==='uncertain')throw new LeaseLostError();
     return {...current,state:result.uncertain?'uncertain':'completed',result,updatedAt:new Date().toISOString()};
   });
   result=completed!.result!;
-  await appendTrace(store,task,'tool_result',result.uncertain?'操作结果尚未确认':result.ok?'工具执行完成':'工具返回了未完成原因',{actionId:record.id,tool:record.action.name,ok:result.ok,uncertain:!!result.uncertain,output:result.output},record.id+'-result');
+  await appendTrace(store,task,'tool_result',result.uncertain?'Action outcome needs verification':result.ok?'Tool completed':'Tool reported an incomplete action',{actionId:record.id,tool:record.action.name,ok:result.ok,uncertain:!!result.uncertain,output:result.output},record.id+'-result');
   await message(store,task,record.id+'-message','tool',JSON.stringify({tool:record.action.name,...result}).slice(0,24000),record.action.agentId,result.artifactIds);
-  return saveTask(store,{...task,status:result.uncertain?'uncertain':'running',pendingAction:result.uncertain?task.pendingAction:undefined,approvalId:undefined,error:result.uncertain?'操作可能已经发生，先核对结果再继续':undefined});
+  return saveTask(store,{...task,status:result.uncertain?'uncertain':'running',pendingAction:result.uncertain?task.pendingAction:undefined,approvalId:undefined,error:result.uncertain?'The action may have taken effect. Verify its outcome before continuing.':undefined});
 }
 async function validateExecution(store:Store,task:Task,action:ToolAction){
   const [agent,room]=await Promise.all([store.get<Agent>('agent',action.agentId,task.ownerId),store.get<Room>('room',task.roomId,task.ownerId)]);
-  if(!room||room.archived||!agent?.enabled||!room.agentIds.includes(agent.id)||task.stack.at(-1)?.agentId!==agent.id)throw new Error('任务的会话或执行角色已不可用');
-  if(!(await toolCatalog(store,agent)).some(tool=>tool.name===action.name))throw new Error('该工具已停用，不能继续执行旧审批');
+  if(!room||room.archived||!agent?.enabled||!room.agentIds.includes(agent.id)||task.stack.at(-1)?.agentId!==agent.id)throw new Error('The room or its assigned agent is no longer available');
+  if(!(await toolCatalog(store,agent)).some(tool=>tool.name===action.name))throw new Error('This tool is disabled. The previous approval cannot be used.');
 }
 async function interruptedAction(store:Store,task:Task,record:ActionRecord):Promise<Task>{
   const current=await store.mutate<ActionRecord>('action',record.id,task.ownerId,old=>{
-    if(!old||old.taskId!==task.id)throw new Error('动作记录与任务不匹配');
+    if(!old||old.taskId!==task.id)throw new Error('Action record does not match the task');
     return old.state==='completed'?old:{...old,state:'uncertain',updatedAt:new Date().toISOString()};
   });
   if(current?.state==='completed'&&current.result)return completeAction(store,task,current,current.result);
-  return saveTask(store,{...task,status:'uncertain',error:'上次动作已开始，但完整回执缺失；请先核对，不能直接重放'});
+  return saveTask(store,{...task,status:'uncertain',error:'The action started but its receipt is missing. Verify the result before continuing.'});
 }
 async function executePending(store:Store,task:Task,deps:EngineDeps,lease:LeaseHandle):Promise<Task>{
   const action=task.pendingAction!;
   const previous=await store.get<ActionRecord>('action',action.id,task.ownerId);
-  if(previous&&previous.taskId!==task.id)throw new Error('动作记录与任务不匹配');
+  if(previous&&previous.taskId!==task.id)throw new Error('Action record does not match the task');
   if(previous?.state==='completed'&&previous.result)return completeAction(store,task,previous,previous.result);
   if(previous?.state==='started'||previous?.state==='uncertain'){
     if(isMutation(action.name))return interruptedAction(store,task,previous);
@@ -72,8 +72,8 @@ async function executePending(store:Store,task:Task,deps:EngineDeps,lease:LeaseH
   const authorization=await authorizeAction(store,task,action);
   if(!authorization.allowed){
     if(authorization.approval?.status==='denied'||authorization.approval?.status==='expired'){
-      await message(store,task,action.id+'-denied','tool','用户拒绝了此动作。不要再次申请同样的操作，请说明当前结果。',action.agentId);
-      await appendTrace(store,task,'approval','用户拒绝执行',{actionId:action.id,decision:'denied'},action.id+'-denied');
+      await message(store,task,action.id+'-denied','tool','The user declined this action. Explain the current outcome without requesting the same action again.',action.agentId);
+      await appendTrace(store,task,'approval','User declined the action',{actionId:action.id,decision:'denied'},action.id+'-denied');
       return saveTask(store,{...task,status:'running',pendingAction:undefined,approvalId:undefined});
     }
     await appendTrace(store,task,'approval',authorization.approval!.reason,{approvalId:authorization.approval!.id,actionId:action.id},action.id+'-approval');
@@ -81,7 +81,7 @@ async function executePending(store:Store,task:Task,deps:EngineDeps,lease:LeaseH
   }
   const record:ActionRecord={...stamp(task.ownerId,action.id),taskId:task.id,action,state:'started',claimToken:randomUUID()};
   const claimed=await store.mutate<ActionRecord>('action',action.id,task.ownerId,old=>{
-    if(old&&old.taskId!==task.id)throw new Error('动作记录与任务不匹配');
+    if(old&&old.taskId!==task.id)throw new Error('Action record does not match the task');
     if(old?.state==='completed')return old;
     if(old&&(old.state==='started'||old.state==='uncertain')&&isMutation(action.name))return old;
     return {...record,createdAt:old?.createdAt??record.createdAt};
@@ -89,9 +89,9 @@ async function executePending(store:Store,task:Task,deps:EngineDeps,lease:LeaseH
   if(claimed?.claimToken!==record.claimToken){
     if(claimed?.state==='completed'&&claimed.result)return completeAction(store,task,claimed,claimed.result);
     if(claimed)return interruptedAction(store,task,claimed);
-    throw new Error('没有取得动作执行权');
+    throw new Error('Could not acquire the action lease');
   }
-  await appendTrace(store,task,'tool_start','正在执行 '+action.name,{actionId:action.id,tool:action.name,args:action.args},action.id+'-start');
+  await appendTrace(store,task,'tool_start','Running '+action.name,{actionId:action.id,tool:action.name,args:action.args},action.id+'-start');
   const latest=await store.get<Task>('task',task.id,task.ownerId);
   if(latest?.cancelRequested)return saveTask(store,{...task,cancelRequested:true,status:'cancelled'});
   await lease.assertCurrent();
@@ -111,21 +111,21 @@ async function replyAttachments(store:Store,task:Task,agentId:string){
   ).map(({id,path})=>({id,path}));
 }
 async function advanceUnlocked(store:Store,ownerId:string,taskId:string,deps:EngineDeps,lease:LeaseHandle):Promise<Progress>{
-  let task=await store.get<Task>('task',taskId,ownerId);if(!task)throw new Error('任务不存在');
+  let task=await store.get<Task>('task',taskId,ownerId);if(!task)throw new Error('Task not found');
   if(task.cancelRequested){task=await saveTask(store,{...task,status:'cancelled'});return {status:task.status};}
   if(terminal.has(task.status))return {status:task.status};
   if(task.wakeAt&&new Date(task.wakeAt).getTime()>Date.now())return {status:'waiting_time',wakeAt:task.wakeAt};
   if(task.wakeAt){
     const resumedAt=new Date().toISOString(),key='wait-completed-'+task.turns;
-    await message(store,task,task.id+'-'+key,'tool',`等待已结束：原计划时间 ${task.wakeAt}，当前时间 ${resumedAt}。这次等待步骤已经完成，请继续原任务的后续操作，不要再次等待这个已过去的时间。`,task.stack.at(-1)?.agentId);
-    await appendTrace(store,task,'recovered','等待结束，继续后续任务',{wakeAt:task.wakeAt,resumedAt},key);
+    await message(store,task,task.id+'-'+key,'tool',`The wait has ended. Scheduled time: ${task.wakeAt}. Current time: ${resumedAt}. This wait is complete. Continue with the remaining task steps.`,task.stack.at(-1)?.agentId);
+    await appendTrace(store,task,'recovered','Wait complete; resuming task',{wakeAt:task.wakeAt,resumedAt},key);
   }
   task=await saveTask(store,{...task,status:'running',startedAt:task.startedAt??new Date().toISOString(),wakeAt:undefined});
   if(task.pendingAction){task=await executePending(store,task,deps,lease);return {status:task.status,approvalId:task.approvalId};}
-  if(task.turns>=task.maxTurns){task=await saveTask(store,{...task,status:'failed',error:'已达到本次任务的操作轮数上限，进度已保存'});return {status:task.status};}
+  if(task.turns>=task.maxTurns){task=await saveTask(store,{...task,status:'failed',error:'The task reached its turn limit. Progress has been saved.'});return {status:task.status};}
   const room=await store.get<Room>('room',task.roomId,ownerId);
   const agents=await store.list<Agent>('agent',ownerId),agent=agents.find(a=>a.id===task!.stack.at(-1)?.agentId);
-  if(!room||room.archived||!agent?.enabled||!room.agentIds.includes(agent.id))throw new Error('任务的会话或执行角色已不可用');
+  if(!room||room.archived||!agent?.enabled||!room.agentIds.includes(agent.id))throw new Error('The room or its assigned agent is no longer available');
   const messages=(await store.list<Message>('message',ownerId)).filter(m=>m.roomId===room.id);
   const tools=await toolCatalog(store,agent);
   const [allActions,allEvents]=await Promise.all([store.list<ActionRecord>('action',ownerId),store.list<Trace>('trace',ownerId)]);
@@ -139,49 +139,49 @@ async function advanceUnlocked(store:Store,ownerId:string,taskId:string,deps:Eng
   task=await saveTask(store,{...task,turns:task.turns+1,activeMilliseconds:(task.activeMilliseconds??0)+Date.now()-started});
   if(task.cancelRequested)return {status:'cancelled'};
   const turn=task.turns,key=`turn-${turn}`;
-  await appendTrace(store,task,'turn',`${agent.name} 正在处理`,{kind:decision.kind},key);
+  await appendTrace(store,task,'turn',`${agent.name} is working`,{kind:decision.kind},key);
   if(proposed.completionRejected!==undefined){
     await message(store,task,`${task.id}-${key}-unverified`,'assistant',decision.message,agent.id);
-    task=await saveTask(store,{...task,status:'failed',error:'完成核验未通过：'+proposed.completionRejected});
-    await appendTrace(store,task,'failed','任务还有未核实的步骤',{reason:proposed.completionRejected},key+'-unverified');
+    task=await saveTask(store,{...task,status:'failed',error:'Completion check failed: '+proposed.completionRejected});
+    await appendTrace(store,task,'failed','Some task steps still need verification',{reason:proposed.completionRejected},key+'-unverified');
     return {status:task.status};
   }
   if(decision.kind==='reply'){
-    const result=decision.message.trim();if(!result)throw new Error('模型未返回有效交付结果');
+    const result=decision.message.trim();if(!result)throw new Error('The model returned no usable result');
     const returning=task.stack.length>1;
     const returnedArtifactIds=(childAttachments??await replyAttachments(store,task,agent.id)).map(file=>file.id);
     await message(store,task,`${task.id}-${key}-reply`,'assistant',result,agent.id,returnedArtifactIds);
     task=await saveTask(store,finishTurn(task,result,returnedArtifactIds));
-    await appendTrace(store,task,returning?'return':'completed',returning?`${agent.name} 已交回结果`:'任务完成',{fromAgentId:agent.id,targetAgentId:task.stack.at(-1)?.agentId},key+'-finish');
+    await appendTrace(store,task,returning?'return':'completed',returning?`${agent.name} returned a result`:'Task completed',{fromAgentId:agent.id,targetAgentId:task.stack.at(-1)?.agentId},key+'-finish');
     // Extraction runs asynchronously. The dispatcher repairs a missing outbox
     // event after a crash between completion and this idempotent enqueue.
     if(task.status==='completed')await queueSkillLearning(store,task);
   }else if(decision.kind==='handoff'){
     try{
       const next=handoff(task,decision.targetAgentId??'',decision.deliverable!,room,agents,await store.list<Artifact>('artifact',ownerId));
-      await appendTrace(store,task,'handoff',`${agent.name} 交接任务`,{accepted:true,validated:true,fromAgentId:agent.id,targetAgentId:decision.targetAgentId,deliverable:decision.deliverable},key+'-handoff');
-      await message(store,task,`${task.id}-${key}-handoff`,'assistant',`${decision.message||'交接任务'}\n${decision.deliverable!.summary}`,agent.id,decision.deliverable!.artifactIds);
+      await appendTrace(store,task,'handoff',`${agent.name} handed off the task`,{accepted:true,validated:true,fromAgentId:agent.id,targetAgentId:decision.targetAgentId,deliverable:decision.deliverable},key+'-handoff');
+      await message(store,task,`${task.id}-${key}-handoff`,'assistant',`${decision.message||'Task handoff'}\n${decision.deliverable!.summary}`,agent.id,decision.deliverable!.artifactIds);
       task=await saveTask(store,next);
     }catch(error){
       if(error instanceof LeaseLostError)throw error;
-      await appendTrace(store,task,'handoff','交接未通过校验',{accepted:false,validated:false,fromAgentId:agent.id,targetAgentId:decision.targetAgentId,reason:publicError(error as Error)},key+'-handoff-rejected');
-      await message(store,task,`${task.id}-${key}-rejected`,'tool',publicError(error as Error)+'。请修正交接或直接给出已有结果。',agent.id);
+      await appendTrace(store,task,'handoff','Handoff failed validation',{accepted:false,validated:false,fromAgentId:agent.id,targetAgentId:decision.targetAgentId,reason:publicError(error as Error)},key+'-handoff-rejected');
+      await message(store,task,`${task.id}-${key}-rejected`,'tool',publicError(error as Error)+'. Correct the handoff or return the available results.',agent.id);
     }
   }else if(decision.kind==='wait'){
     const at=decision.wakeAt?new Date(decision.wakeAt).getTime():NaN;
     if(Number.isFinite(at)&&at<=Date.now()){
-      await message(store,task,`${task.id}-${key}-past-wait`,'tool',`请求的等待时间 ${decision.wakeAt} 已过去；当前时间 ${new Date().toISOString()}。不要再次等待原时间。如果任务本来要求到时执行，请继续后续操作；否则说明时间已过。`,agent.id);
-      await appendTrace(store,task,'waiting','未重复安排已经过去的等待',{rejected:true,wakeAt:decision.wakeAt},key+'-past-wait');
+      await message(store,task,`${task.id}-${key}-past-wait`,'tool',`The requested wake time ${decision.wakeAt} has passed. Current time: ${new Date().toISOString()}. If an action was due then, proceed with it now. Otherwise explain that the scheduled time has passed.`,agent.id);
+      await appendTrace(store,task,'waiting','Skipped a wait whose wake time has passed',{rejected:true,wakeAt:decision.wakeAt},key+'-past-wait');
       return {status:task.status};
     }
-    if(!Number.isFinite(at)||at>Date.now()+366*86400000)throw new Error('等待时间需要是未来一年内的明确时间');
+    if(!Number.isFinite(at)||at>Date.now()+366*86400000)throw new Error('Specify a wake time within the next year');
     task=await saveTask(store,{...task,status:'waiting_time',wakeAt:new Date(at).toISOString()});
-    await message(store,task,`${task.id}-${key}-wait`,'assistant',decision.message||'任务将在指定时间继续',agent.id);
-    await appendTrace(store,task,'waiting','等待指定时间继续',{wakeAt:task.wakeAt},key+'-wait');
+    await message(store,task,`${task.id}-${key}-wait`,'assistant',decision.message||'The task will resume at the scheduled time',agent.id);
+    await appendTrace(store,task,'waiting','Waiting until the scheduled time',{wakeAt:task.wakeAt},key+'-wait');
   }else{
-    if(!decision.toolName||!tools.some(t=>t.name===decision.toolName))throw new Error('模型提出了未开放的工具');
+    if(!decision.toolName||!tools.some(t=>t.name===decision.toolName))throw new Error('The model requested an unavailable tool');
     let args:Record<string,unknown>;
-    try{args=JSON.parse(decision.argsJson||'{}');if(!args||typeof args!=='object'||Array.isArray(args))throw new Error();}catch{throw new Error('模型工具参数不是有效对象');}
+    try{args=JSON.parse(decision.argsJson||'{}');if(!args||typeof args!=='object'||Array.isArray(args))throw new Error();}catch{throw new Error('Tool arguments must be a JSON object');}
     const action=await prepareAction(store,task,{id:`${task.id}-action-${turn}`,agentId:agent.id,name:decision.toolName,args});
     task=await saveTask(store,{...task,pendingAction:action});
     if(decision.message.trim())await message(store,task,`${task.id}-${key}-plan`,'assistant',decision.message,agent.id);
